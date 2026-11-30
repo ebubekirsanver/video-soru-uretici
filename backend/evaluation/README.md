@@ -60,6 +60,32 @@ python -m evaluation.analysis --ortak <ortak.xlsx> --anahtar <anahtar.json> --ci
 
 Çıktılar: `analiz-raporu.md` ve `analiz.json`. Rapor yorum içermez.
 
+## Deneme raporu
+
+Deneme etiketlemesinde (pilot sorular) iki değerlendiricinin tartışmadan önceki dosyalarıyla, uyumun ötesinde yönergenin netleştirilmesi için gerekenleri verir: en çok ayrışılan ölçüt, yazım maddeleri bazında ayrışma ve puanlama süresi. `agreement`'tan sonra, tartışma toplantısından önce çalıştırılır.
+
+```
+python -m evaluation.trial_report --a <A.xlsx> --b <B.xlsx> --anahtar <anahtar.json> --cikti <depo-dışı-klasör> [--sure-a "<oturumlar>"] [--sure-b "<oturumlar>"]
+```
+
+- `--cikti` depo dışında olmalıdır (ek dosyada soru metinleri ve kimlikler var); depo içindeki bir klasör verilirse betik hiçbir dosya oluşturmadan hata verir. Özet rapor depoya sonra elle konur.
+- **Süre biçimi:** oturumlar noktalı virgülle ayrılır, her oturum `SS:DD-SS:DD/soru sayısı`. Örnek: `"14:00-15:10/35; 20:30-21:25/34"`. Bitiş saati başlangıçtan küçükse oturum gece yarısını geçmiş sayılır (ör. `23:40-00:30/20` = 50 dakika). Soru sayılarının toplamı dosyadaki soru sayısını tutmuyorsa uyarı yazılır, hesap yine yapılır. Biçim anlaşılamazsa betik hiçbir dosya yazmadan durur. Verilmezse raporda "süre bilgisi girilmedi" yazar.
+- Geçersiz ya da eksik hücre varsa rapor "Düzeltilmesi gereken hücreler" listesiyle başlar (değerlendirici, satır numarası, sütun, hata); analiz geçerli hücrelerle yapılır. Ekranda geçersiz hücre sayısı yazılır.
+
+Çıktılar:
+
+- `deneme-raporu.md` (soru metni ve kimlik içermez):
+  - yöntem notu;
+  - ölçüt bazında uyum: n, ham uyum (Wilson), kappa ve güven aralığı, varsa doğrusal ağırlıklı kappa; cevaplanabilirlikte ağırlıksız kappa da var;
+  - en çok ayrışılan ölçüt: ham uyuma göre sıralama, en düşük ham uyumlu ve en düşük (ağırlıksız) kappalı ölçüt ayrı ayrı;
+  - Bloom düzeyinde 6×6 çapraz tablo (satır A, sütun B) ve en sık karışan üç düzey çifti;
+  - yazım maddeleri (1-19 ve A) bazında yalnız A / yalnız B / ikisi birlikte sayıları, ayrışmaya göre sıralı; en çok ayrışılan beş madde "yönerge 2. sürümünde netleştirilecek adaylar" olarak vurgulanır. Madde adları Türkçedir ve değerlendirme yönergesinin Bölüm 4 tablosundan (`docs/degerlendirme-yonergesi-v1.md`) okunur; A için "Anahtar yanlış";
+  - birincil (A kuralıyla) ve ek (yalnızca 19 madde) kabul edilebilirlik: iki değerlendiricinin oranları, kararda uyuşan ve uyuşmayan soru sayısı;
+  - puanlama süresi: değerlendirici başına toplam dakika, toplam soru, soru başına dakika ve iki değerlendiricinin ortalaması.
+- `deneme-raporu-ek.xlsx`: madde bazında ayrışma, Bloom çapraz tablosu, anlaşmazlıklar (soru kimliği ve metniyle) ve düzeltilmesi gereken hücreler (kimlikle).
+
+Raporda ve ek dosyada koşul ve modelin istediği Bloom düzeyi yoktur (tartışma kör yapılır).
+
 ## Kurallar ve yöntemler
 
 - **Kabul edilebilir:** 0-1 yazım hatası.

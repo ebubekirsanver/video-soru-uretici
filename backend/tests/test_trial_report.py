@@ -1,0 +1,247 @@
+"""Deneme etiketlemesi raporu (evaluation/trial_report.py). Elle kurulmuş sahte etiketler; ağ yok."""
+
+import json
+
+import pytest
+from openpyxl import Workbook, load_workbook
+
+from evaluation import trial_report as tr
+from evaluation.common import (
+    BLOOM_LEVELS,
+    COL_ANSWERABLE,
+    COL_ASR,
+    COL_BLOOM,
+    COL_ERRORS,
+    COL_FLAWS,
+    COL_GROUNDED,
+    COL_ID,
+    COL_NOTE,
+    COL_QUESTION,
+    FILL_COLUMNS,
+    REPO_ROOT,
+    SHEET_QUESTIONS,
+    InsideRepoError,
+)
+from evaluation.stats import kappa
+
+IDS = [f"S{i:02d}" for i in range(1, 9)]
+H, AN, UY, CO, DE, YA = BLOOM_LEVELS
+# (Bloom, yazım hatası sayısı, hatalı maddeler, kaynağa dayalı, cevaplanabilirlik, tanıma hatası)
+RATER_A = {
+    "S01": (H, 0, "", "evet", 4, "hayır"),
+    "S02": (AN, 1, "4", "evet", 4, "hayır"),
+    "S03": (AN, 1, "A", "hayır", 1, "hayır"),
+    "S04": (AN, 1, "11", "evet", 4, "hayır"),
+    "S05": (UY, 2, "4, A", "hayır", 1, "hayır"),
+    "S06": (CO, 0, "", "evet", 4, "evet"),
+    "S07": (DE, 1, "19", "evet", 4, "hayır"),
+    "S08": (YA, 0, "", "evet", 4, "hayır"),
+}
+RATER_B = {
+    "S01": (H, 0, "", "evet", 4, "hayır"),
+    "S02": (UY, 2, "4, 11", "evet", 4, "hayır"),
+    "S03": (UY, 1, "a", "hayır", 1, "hayır"),
+    "S04": (AN, 0, "", "evet", 4, "hayır"),
+    "S05": (AN, 1, "4", "evet", 4, "hayır"),
+    "S06": (DE, 0, "", "evet", 4, "hayır"),
+    "S07": (DE, 1, "19", "evet", 4, "hayır"),
+    "S08": (YA, 1, "A", "hayır", 1, "hayır"),
+}
+
+
+def book(path, rows):
+    wb = Workbook()
+    sheet = wb.active
+    sheet.title = SHEET_QUESTIONS
+    sheet.append([COL_ID, COL_QUESTION, *FILL_COLUMNS])
+    for item_id, (bloom, errors, flaws, grounded, answerable, asr) in rows.items():
+        values = {COL_BLOOM: bloom, COL_ERRORS: errors, COL_FLAWS: flaws, COL_GROUNDED: grounded,
+                  COL_ANSWERABLE: answerable, COL_ASR: asr, COL_NOTE: None}
+        sheet.append([item_id, f"{item_id} sorusu nedir?", *[values[c] for c in FILL_COLUMNS]])
+    wb.save(path)
+    return path
+
+
+@pytest.fixture
+def files(tmp_path):
+    # Anahtardaki koşul ve modelin istediği düzey rapora girmemeli
+    key = {"questions": {i: {"video_id": "v", "condition": "rag" if n % 2 else "full", "bloom_target": "Yaratma"}
+                         for n, i in enumerate(IDS)}}
+    key_path = tmp_path / "anahtar.json"
+    key_path.write_text(json.dumps(key), encoding="utf-8")
+    return tmp_path, book(tmp_path / "A.xlsx", RATER_A), book(tmp_path / "B.xlsx", RATER_B), key_path
+
+
+def column(rows, index):
+    return [rows[i][index] for i in IDS]
+
+
+def test_criteria_ranking_and_lowest(files):
+    tmp_path, a, b, key = files
+    result = tr.build(a, b, key)
+    by_field = {r["field"]: r for r in result["criteria"]}
+    assert by_field["bloom"]["raw"]["k"] == 4 and by_field["bloom"]["n"] == 8
+    assert by_field["acceptable"]["raw"]["k"] == 5
+    assert by_field["asr_error"]["raw"]["k"] == 7
+    # Ham uyuma göre küçükten büyüğe; eşitlikte agreement.KAPPAS sırası
+    assert result["ranking"]["order"] == ["bloom", "acceptable", "grounded", "answerable", "key_wrong", "asr_error"]
+    assert result["ranking"]["lowest_raw"] == "bloom"
+    # Tanıma hatası: ham uyum en yüksek ama kappa en düşük (B hep "hayır")
+    assert result["ranking"]["lowest_kappa"] == "asr_error"
+    assert by_field["asr_error"]["plain"]["kappa"] == pytest.approx(0.0)
+    expected = kappa(column(RATER_A, 0), column(RATER_B, 0), BLOOM_LEVELS)
+    assert by_field["bloom"]["plain"]["kappa"] == pytest.approx(expected["kappa"])
+    assert by_field["bloom"]["weighted"]["kappa"] == pytest.approx(
+        kappa(column(RATER_A, 0), column(RATER_B, 0), BLOOM_LEVELS, weighted=True)["kappa"])
+    answer = by_field["answerable"]
+    assert answer["plain"]["kappa"] == pytest.approx(kappa(column(RATER_A, 4), column(RATER_B, 4), [1, 2, 3, 4, 5])["kappa"])
+    assert answer["weighted"] is not None and by_field["grounded"]["weighted"] is None
+    report = tr.render(result)
+    assert "En düşük ham uyumlu ölçüt: **Bloom düzeyi**" in report
+    assert "En düşük kappalı ölçüt: **Tanıma hatası kaynaklı**" in report and "İkisi farklı" in report
+
+
+def test_ranking_same_criterion():
+    def row(field, rate, k):
+        return {"field": field, "name": field, "raw": {"rate": rate}, "plain": {"kappa": k}, "weighted": None}
+
+    result = tr.ranking([row("x", 0.9, 0.8), row("y", 0.5, 0.1), row("z", 0.7, None)])
+    assert result == {"order": ["y", "z", "x"], "lowest_raw": "y", "lowest_kappa": "y"}
+
+
+def test_bloom_crosstab_and_confused_pairs(files):
+    tmp_path, a, b, key = files
+    bloom = tr.build(a, b, key)["bloom"]
+    assert bloom["matrix"][AN][UY] == 2 and bloom["matrix"][UY][AN] == 1 and bloom["matrix"][CO][DE] == 1
+    assert bloom["matrix"][H][H] == 1 and sum(sum(r.values()) for r in bloom["matrix"].values()) == 8
+    assert [(p["levels"], p["count"]) for p in bloom["confused"]] == [((AN, UY), 3), ((CO, DE), 1)]
+    report = tr.render(tr.build(a, b, key))
+    assert "- Anlama ↔ Uygulama: 3 soru" in report
+
+
+def test_flaw_counts_include_key_wrong(files):
+    tmp_path, a, b, key = files
+    flaws = tr.build(a, b, key)["flaws"]
+    items = {r["item"]: r for r in flaws["items"]}
+    assert flaws["compared"] == 8
+    assert (items["4"]["only_a"], items["4"]["only_b"], items["4"]["both"]) == (0, 0, 2)
+    assert (items["11"]["only_a"], items["11"]["only_b"], items["11"]["both"]) == (1, 1, 0)
+    assert (items["19"]["only_a"], items["19"]["only_b"], items["19"]["both"]) == (0, 0, 1)
+    assert (items["A"]["only_a"], items["A"]["only_b"], items["A"]["both"]) == (1, 1, 1)  # "a" küçük harf de sayıldı
+    assert items["A"]["name"] == "Anahtar yanlış" and items["4"]["name"] == "En uzun seçenek doğru"
+    assert [r["item"] for r in flaws["items"]][:2] == ["11", "A"]  # ayrışmaya göre çoktan aza; eşitlikte madde sırası
+    assert [r["item"] for r in flaws["candidates"]] == ["11", "A"]  # yalnızca ayrışılan maddeler
+    assert len(flaws["items"]) == 20
+
+
+def test_acceptability_primary_and_flaws_only(files):
+    tmp_path, a, b, key = files
+    primary, extra = tr.build(a, b, key)["acceptability"]
+    assert (primary["a"]["k"], primary["a"]["n"], primary["b"]["k"]) == (6, 8, 5)
+    assert (primary["agree"], primary["disagree"]) == (5, 3)
+    assert (extra["a"]["k"], extra["b"]["k"]) == (8, 7) and (extra["agree"], extra["disagree"]) == (7, 1)
+    assert primary["a"]["rate"] == pytest.approx(0.75) and extra["b"]["rate"] == pytest.approx(7 / 8)
+
+
+def test_parse_sessions_example_and_midnight():
+    sessions = tr.parse_sessions("14:00-15:10/35; 20:30-21:25/34")
+    assert [(s["minutes"], s["questions"]) for s in sessions] == [(70, 35), (55, 34)]
+    t = tr.timing(sessions, 69)
+    assert (t["minutes"], t["questions"], t["warning"]) == (125, 69, None)
+    assert t["per_question"] == pytest.approx(125 / 69)
+    assert tr.parse_sessions("23:40-00:30/20")[0]["minutes"] == 50  # gece yarısını geçen oturum
+    assert tr.parse_sessions(" 9:05 - 9:45 / 10 ;")[0]["minutes"] == 40
+
+
+@pytest.mark.parametrize("text", ["14:00-15:10", "14:00-15:10/35, 16:00-17:00/30", "25:00-26:00/3", "14:00-14:00/5",
+                                  "14:00-15:00/0", ""])
+def test_parse_sessions_bad_format(text):
+    with pytest.raises(tr.TrialReportError) as exc:
+        tr.parse_sessions(text)
+    assert "SS:DD" in str(exc.value) or "saat" in str(exc.value) or "aynı" in str(exc.value) or "en az 1" in str(exc.value)
+
+
+def test_timing_warning_and_report(files):
+    tmp_path, a, b, key = files
+    result = tr.run(a, b, key, tmp_path / "rapor", sure_a="14:00-14:40/8", sure_b="23:50-00:10/5")
+    report = (tmp_path / "rapor" / tr.REPORT_FILE).read_text(encoding="utf-8")
+    assert result["timing"]["A"]["warning"] is None
+    assert "(5) dosyadaki soru sayısını (8) tutmuyor" in result["timing"]["B"]["warning"]
+    assert "**Uyarı (B):**" in report and "| A | 1 | 40 | 8 | 5,00 |" in report and "| B | 1 | 20 | 5 | 4,00 |" in report
+    assert "İki değerlendiricinin soru başına ortalaması: 4,50 dakika." in report
+
+
+def test_no_timing_and_bad_timing_cli(files, capsys):
+    tmp_path, a, b, key = files
+    tr.run(a, b, key, tmp_path / "rapor")
+    assert "Süre bilgisi girilmedi." in (tmp_path / "rapor" / tr.REPORT_FILE).read_text(encoding="utf-8")
+    code = tr.main(["--a", str(a), "--b", str(b), "--anahtar", str(key), "--cikti", str(tmp_path / "kotu"), "--sure-a", "14:00"])
+    assert code == 1 and "Süre biçimi anlaşılamadı" in capsys.readouterr().out
+    assert not (tmp_path / "kotu").exists()
+
+
+def test_invalid_cells_listed_first_and_analysis_continues(files, capsys):
+    tmp_path, a, _, key = files
+    rows = dict(RATER_B)
+    rows["S04"] = ("Bilgi", 0, "", "evet", 4, "hayır")  # geçersiz Bloom
+    rows["S06"] = (DE, 2, "4", "evet", 4, "hayır")  # madde sayısı tutmuyor
+    b = book(tmp_path / "B-hatali.xlsx", rows)
+    assert tr.main(["--a", str(a), "--b", str(b), "--anahtar", str(key), "--cikti", str(tmp_path / "rapor")]) == 0
+    assert "Geçersiz ya da eksik hücre: A dosyasında 0, B dosyasında 2." in capsys.readouterr().out
+    report = (tmp_path / "rapor" / tr.REPORT_FILE).read_text(encoding="utf-8")
+    sections = report.split("\n## ")
+    assert sections[1].startswith(tr.CORRECTIONS_TITLE)
+    assert "| B | 5 | Bloom düzeyi | Bilgi | geçerli Bloom düzeyi değil |" in report  # S04 satır 5
+    assert "| B | 7 | Hatalı maddeler | 4 | madde sayısı (1) yazım hatası sayısıyla (2) uyuşmuyor |" in report
+    assert report.index(tr.CORRECTIONS_TITLE) < report.index("Yöntem notu")
+    result = tr.build(a, b, key)
+    by_field = {r["field"]: r for r in result["criteria"]}
+    assert by_field["bloom"]["n"] == 7  # geçersiz hücre hesaptan çıktı, kalanlarla devam
+    assert not any(i in report for i in IDS)  # özet raporda kimlik yok
+    corrections = [[c.value for c in r] for r in load_workbook(tmp_path / "rapor" / tr.APPENDIX_FILE)[tr.CORRECTIONS_TITLE].iter_rows()]
+    assert ["B", 5, "S04", "Bloom düzeyi", "Bilgi", "geçerli Bloom düzeyi değil"] in corrections
+
+
+def test_output_inside_repo_refused(files):
+    tmp_path, a, b, key = files
+    target = REPO_ROOT / "docs" / "bulgular" / "deneme-raporu-deneme"
+    with pytest.raises(InsideRepoError, match="depo içinde olamaz"):
+        tr.run(a, b, key, target)
+    assert tr.main(["--a", str(a), "--b", str(b), "--anahtar", str(key), "--cikti", str(target)]) == 1
+    assert not target.exists()
+
+
+def test_report_and_appendix_hide_condition_and_target(files):
+    tmp_path, a, b, key = files
+    tr.run(a, b, key, tmp_path / "rapor", sure_a="14:00-15:00/8")
+    report = (tmp_path / "rapor" / tr.REPORT_FILE).read_text(encoding="utf-8")
+    wb = load_workbook(tmp_path / "rapor" / tr.APPENDIX_FILE)
+    cells = [str(c.value) for ws in wb for row in ws.iter_rows() for c in row if c.value is not None]
+    for text in [report, *cells]:
+        assert "rag" not in text and "full" not in text
+        assert "hedef" not in text.lower() and "bloom_target" not in text
+    assert wb.sheetnames == ["Madde bazında ayrışma", "Bloom çapraz tablosu", "Anlaşmazlıklar", tr.CORRECTIONS_TITLE]
+    disagreement_rows = list(wb["Anlaşmazlıklar"].iter_rows(values_only=True))
+    assert disagreement_rows[0] == (COL_ID, COL_QUESTION, "Alan", "Değerlendirici A", "Değerlendirici B")
+    assert ("S02", "S02 sorusu nedir?", "Bloom düzeyi", AN, UY) in disagreement_rows  # ekte kimlik ve soru metni var
+    assert report.startswith("# Deneme etiketlemesi raporu") and tr.NOTE in report
+
+
+def test_flaw_names_turkish_in_report(files):
+    tmp_path, a, b, key = files
+    names = tr.flaw_names()
+    assert len(names) == 19 and names[1] == "Belirsiz ya da anlaşılmaz bilgi" and names[19] == "Olumsuz kök"
+    tr.run(a, b, key, tmp_path / "rapor")
+    report = (tmp_path / "rapor" / tr.REPORT_FILE).read_text(encoding="utf-8")
+    assert "| 11 | Kesin ifadeler | 1 | 1 | 0 | 2 |" in report and "| A | Anahtar yanlış | 1 | 1 | 1 | 2 |" in report
+    assert "1. Madde 11 (Kesin ifadeler): 2 soruda ayrışma" in report
+    assert "Longest option correct" not in report and "Absolute terms" not in report
+    sheet = load_workbook(tmp_path / "rapor" / tr.APPENDIX_FILE)["Madde bazında ayrışma"]
+    assert ("4", "En uzun seçenek doğru", 0, 0, 2, 0) in list(sheet.iter_rows(values_only=True))
+
+
+def test_flaw_names_missing_section(tmp_path):
+    guide = tmp_path / "yonerge.md"
+    guide.write_text("# Yönerge\n\n## 4. Soru yazım hataları\n\n| 1 | Tek | x |\n\n## 5. Diğer\n", encoding="utf-8")
+    with pytest.raises(tr.TrialReportError, match="Bölüm 4"):
+        tr.flaw_names(guide)

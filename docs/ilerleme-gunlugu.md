@@ -1107,3 +1107,30 @@ RAG koşulunun (AS1) altyapısı kuruldu. API, istemler, soru üretimi ve fronte
   - Kural gerçek etiketle denenmedi.
   - "Yazım hatası sayısı" açılır listesi 0–19; 19 madde ile A birlikte işaretlenirse (20) girilemez (pratikte beklenmiyor).
   - Markdown sadeleştirme yalnızca yönergedeki işaretleri (başlık, kalın/eğik, kod, tablo) kapsıyor.
+
+## Deneme etiketlemesi raporu betiği (2026-11-30)
+
+- **Ne yapıldı:** `backend/evaluation/trial_report.py` eklendi. Danışmanın Hafta-5 kontrol listesindeki puanlama süresi, ilk kappa ve en çok ayrışılan ölçüt bu betikle kaydedilecek; yönerge 2. sürümü için madde bazında ayrışmayı da veriyor.
+  - Girdi iki değerlendiricinin tartışma öncesi dosyaları ve anahtar. Var olan fonksiyonlar yeniden kullanıldı: `labels.read_labels`, `agreement.compute_kappas` / `KAPPAS` / `disagreements`, validity.py'deki ağırlıksız cevaplanabilirlik eki, `stats.wilson`. agreement.py, labels.py, analysis.py, validity.py ve subset.py değişmedi.
+  - Geçersiz hücreler raporun başında "Düzeltilmesi gereken hücreler" listesinde: değerlendirici, satır, sütun, hata. Satır numarası kimlik dosyada aranarak bulunuyor. Analiz geçerli hücrelerle yapılıyor.
+  - Rapor bölümleri:
+    - ölçüt bazında uyum (ham uyum, kappa, ağırlıklı kappa);
+    - ham uyuma göre sıralama, en düşük ham uyumlu ve en düşük kappalı ölçüt;
+    - Bloom 6×6 çapraz tablo ve en sık karışan üç çift;
+    - 1-19 ve A için yalnız A / yalnız B / ikisi, ilk beş aday;
+    - birincil ve ek kabul edilebilirlik;
+    - puanlama süresi (`--sure-a`, `--sure-b`; gece yarısını geçen oturum dahil).
+  - Çıktılar `deneme-raporu.md` (kimlik ve soru metni yok) ve `deneme-raporu-ek.xlsx`. `--cikti` depo içindeyse reddediliyor. Raporda koşul ve modelin istediği düzey yok.
+  - Madde adları Türkçe: değerlendirme yönergesinin Bölüm 4 tablosundan okunuyor (`flaw_names`); A için "Anahtar yanlış". Değerlendirici Excel'indeki "Yazım maddeleri" sayfası ve export.py değişmedi.
+- **Nasıl doğrulandı:**
+  - `backend/tests/test_trial_report.py`: 17 test, elle kurulmuş 8 soruluk örnekle.
+    - Ölçüt sıralaması; en düşük ham uyum (Bloom) ile en düşük kappanın (tanıma hatası) farklı olduğu durum; aynı olduğu durum.
+    - Bloom çapraz tablosu ve karışan çiftler; madde sayıları (A ve küçük a dahil).
+    - Birincil ve ek kabul edilebilirlik.
+    - Süre: örnek biçim, gece yarısı, hatalı biçimler, toplam uyarısı.
+    - Geçersiz hücre listesinin raporun başında olması ve analizin kalan hücrelerle sürmesi.
+    - Depo içi klasörün reddi; rapor ve ekte koşul ve istenen düzey olmaması.
+  - `pytest`: 680 test geçti (Türkçe madde adları için 2 test sonradan eklendi). 69 soruluk sahte etiketlerle bir kez çalıştırıldı.
+- **Bilinen sınırlar:**
+  - Gerçek etiketle çalıştırılmadı (değerlendirici dosyaları henüz gelmedi).
+  - Madde adları yönergenin Bölüm 4 tablosuna bağlı; tablo biçimi değişirse betik anlaşılır bir hatayla durur.

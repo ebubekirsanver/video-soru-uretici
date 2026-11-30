@@ -1,0 +1,431 @@
+"""Deneme etiketlemesinin sonuç raporu: en çok ayrışılan ölçüt, madde bazında ayrışma, puanlama süresi.
+
+İki değerlendiricinin tartışmadan önceki dosyalarıyla çalışır. agreement.py'nin uyum
+hesabını (compute_kappas, KAPPAS) ve validity.py'nin ağırlıksız cevaplanabilirlik ekini
+yeniden kullanır; onlara ek olarak şunları verir:
+
+- ölçütlerin ham uyuma göre sıralanması, en düşük ham uyumlu ve en düşük kappalı ölçüt
+  (kategoriler dengesizse ikisi farklı çıkabilir; kappa sıralamasında ağırlıksız kappa),
+- Bloom düzeyinde 6×6 çapraz tablo (satır A, sütun B) ve en sık karışan üç düzey çifti,
+- yazım maddeleri (1-19 ve A) bazında yalnız A / yalnız B / ikisi birlikte sayıları,
+- birincil (A kuralıyla) ve ek (yalnızca 19 madde) kabul edilebilirlik,
+- puanlama süresi (--sure-a / --sure-b).
+
+Raporda koşul ve modelin hedeflediği Bloom düzeyi yoktur (tartışma toplantısı kör
+yapılır; agreement.py'deki kuralla aynı). deneme-raporu.md soru metni ve kimlik içermez;
+deneme-raporu-ek.xlsx anlaşmazlıklarda soru kimliği ve metni içerir. Bu yüzden --cikti
+depo dışında olmalıdır; özet rapor depoya sonra elle konur.
+
+Süre biçimi: oturumlar noktalı virgülle ayrılır, her oturum "SS:DD-SS:DD/soru sayısı"
+(ör. "14:00-15:10/35; 20:30-21:25/34"). Bitiş saati başlangıçtan küçükse oturum gece
+yarısını geçmiştir.
+
+Çalıştırma (backend klasöründen):
+    python -m evaluation.trial_report --a <A.xlsx> --b <B.xlsx> --anahtar <anahtar.json> --cikti <depo-dışı-klasör> \\
+        [--sure-a "<oturumlar>"] [--sure-b "<oturumlar>"]
+"""
+
+import argparse
+import re
+from pathlib import Path
+
+from openpyxl import Workbook, load_workbook
+from openpyxl.styles import Alignment, Font
+
+from evaluation.agreement import disagreements
+from evaluation.common import (
+    BLOOM_LEVELS,
+    COL_ID,
+    COL_QUESTION,
+    DEFAULT_ALPHA,
+    GUIDE_FILE,
+    DESCRIPTION_LABEL,
+    KEY_WRONG_MARK,
+    KEY_WRONG_NAME,
+    MAX_FLAWS,
+    SHEET_QUESTIONS,
+    InsideRepoError,
+    check_outside_repo,
+    interval,
+    load_key,
+    num,
+    table,
+)
+from evaluation.labels import Label, Problem, read_labels
+from evaluation.stats import wilson
+from evaluation.validity import all_kappas
+
+REPORT_FILE = "deneme-raporu.md"
+APPENDIX_FILE = "deneme-raporu-ek.xlsx"
+NOTE = ("Deneme etiketlemesi pilot sorularla yapılmıştır; sonuçlar ana deneye girmez, yönergenin netleştirilmesi için "
+        "kullanılır. 69 soru kappa için küçük bir örneklemdir; güven aralıklarıyla birlikte yorumlanmalıdır.")
+CORRECTIONS_TITLE = "Düzeltilmesi gereken hücreler"
+CANDIDATE_COUNT = 5  # "yönerge 2. sürümünde netleştirilecek adaylar"
+CONFUSED_PAIRS = 3
+SESSION_RE = re.compile(r"(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})\s*/\s*(\d+)")
+SESSION_FORMAT = "SS:DD-SS:DD/soru sayısı, oturumlar noktalı virgülle (ör. 14:00-15:10/35; 20:30-21:25/34)"
+
+
+class TrialReportError(Exception):
+    """Girdi anlaşılamadı (ör. süre biçimi)."""
+
+
+def flaw_names(guide_path: Path = GUIDE_FILE) -> dict[int, str]:
+    """19 maddenin Türkçe adları: değerlendirme yönergesinin Bölüm 4 tablosundan ("| 1 | Belirsiz ... | ... |").
+
+    Yalnızca "## 4." ile sonraki "## " başlığı arasındaki satırlar okunur (başka bölümlerin sayıyla
+    başlayan tabloları karışmasın). 1-19 eksiksiz bulunamazsa TrialReportError.
+    """
+    text = Path(guide_path).read_text(encoding="utf-8").replace("\r\n", "\n")
+    match = re.search(r"^## 4\..*?$(.*?)(?=^## )", text, re.MULTILINE | re.DOTALL)
+    rows = re.findall(r"^\| (\d+) \| ([^|]+?) \| [^|]+? \|", match.group(1) if match else "", re.MULTILINE)
+    names = {int(n): name.strip() for n, name in rows}
+    if sorted(names) != list(range(1, MAX_FLAWS + 1)):
+        raise TrialReportError(f"{Path(guide_path).name}: Bölüm 4'te 1-{MAX_FLAWS} arası madde adları bulunamadı.")
+    return names
+
+
+# --- Puanlama süresi ---------------------------------------------------------------------------
+
+
+def parse_sessions(text: str) -> list[dict]:
+    """"14:00-15:10/35; 23:40-00:30/20" -> oturumlar (başlangıç, bitiş, dakika, soru). Hatalıysa TrialReportError."""
+    sessions = []
+    parts = [p.strip() for p in str(text).split(";")]
+    if not any(parts):
+        raise TrialReportError(f"Süre bilgisi boş. Beklenen biçim: {SESSION_FORMAT}.")
+    for part in parts:
+        if not part:
+            continue
+        match = SESSION_RE.fullmatch(part)
+        if not match:
+            raise TrialReportError(f"Süre biçimi anlaşılamadı: \"{part}\". Beklenen: {SESSION_FORMAT}.")
+        h1, m1, h2, m2, count = (int(g) for g in match.groups())
+        if h1 > 23 or h2 > 23 or m1 > 59 or m2 > 59:
+            raise TrialReportError(f"Geçersiz saat: \"{part}\" (saat 0-23, dakika 0-59 olmalı).")
+        start, end = h1 * 60 + m1, h2 * 60 + m2
+        minutes = (end - start) % (24 * 60)  # bitiş başlangıçtan küçükse gece yarısı geçilmiştir
+        if minutes == 0:
+            raise TrialReportError(f"Oturumun başlangıcı ve bitişi aynı: \"{part}\".")
+        if count < 1:
+            raise TrialReportError(f"Oturumdaki soru sayısı en az 1 olmalı: \"{part}\".")
+        sessions.append({"start": f"{h1:02d}:{m1:02d}", "end": f"{h2:02d}:{m2:02d}", "minutes": minutes, "questions": count})
+    return sessions
+
+
+def timing(sessions: list[dict], question_count: int) -> dict:
+    minutes = sum(s["minutes"] for s in sessions)
+    questions = sum(s["questions"] for s in sessions)
+    warning = None
+    if questions != question_count:
+        warning = (f"Oturumlardaki soru sayısı toplamı ({questions}) dosyadaki soru sayısını ({question_count}) tutmuyor; "
+                   "hesap yine de yapıldı.")
+    return {"sessions": sessions, "minutes": minutes, "questions": questions,
+            "per_question": minutes / questions if questions else None, "warning": warning}
+
+
+# --- Uyum ----------------------------------------------------------------------------------------
+
+
+def _used(a: dict[str, Label], b: dict[str, Label], ids: list[str], field: str) -> list[tuple]:
+    pairs = [(getattr(a[i], field), getattr(b[i], field)) for i in ids if i in a and i in b]
+    return [(x, y) for x, y in pairs if x is not None and y is not None]
+
+
+def criteria(a: dict[str, Label], b: dict[str, Label], ids: list[str], alpha: float) -> list[dict]:
+    """Ölçüt başına bir satır: n, ham uyum (Wilson), ağırlıksız kappa ve varsa doğrusal ağırlıklı kappa.
+
+    Ölçütler agreement.KAPPAS sırasıyla; ağırlıksız cevaplanabilirlik validity.py'deki ekten gelir.
+    """
+    rows = all_kappas(a, b, ids, alpha)
+    result: dict[str, dict] = {}
+    for row in rows:
+        item = result.setdefault(row["field"], {"field": row["field"], "name": None, "plain": None, "weighted": None})
+        if row["weighted"]:
+            item["weighted"] = row
+            item["name"] = item["name"] or row["name"].replace(" (doğrusal ağırlıklı)", "")
+        else:
+            item["plain"] = row
+            item["name"] = row["name"]
+    out = []
+    for item in result.values():
+        used = _used(a, b, ids, item["field"])
+        same = sum(x == y for x, y in used)
+        out.append({**item, "n": len(used), "raw": wilson(same, len(used), alpha)})
+    return out
+
+
+def ranking(rows: list[dict]) -> dict:
+    """Ham uyuma göre küçükten büyüğe sıra; en düşük ham uyumlu ve en düşük (ağırlıksız) kappalı ölçüt."""
+    rated = [r for r in rows if r["raw"]["rate"] is not None]
+    ordered = sorted(rated, key=lambda r: r["raw"]["rate"])  # sorted kararlıdır: eşitlikte KAPPAS sırası
+    with_kappa = [r for r in rows if r["plain"] and r["plain"]["kappa"] is not None]
+    lowest_kappa = min(with_kappa, key=lambda r: r["plain"]["kappa"]) if with_kappa else None
+    return {"order": [r["field"] for r in ordered],
+            "lowest_raw": ordered[0]["field"] if ordered else None,
+            "lowest_kappa": lowest_kappa["field"] if lowest_kappa else None}
+
+
+def bloom_crosstab(a: dict[str, Label], b: dict[str, Label], ids: list[str]) -> dict:
+    """Satır A, sütun B; en sık karışan düzey çiftleri (sıra gözetmeden, çoktan aza)."""
+    matrix = {x: {y: 0 for y in BLOOM_LEVELS} for x in BLOOM_LEVELS}
+    for x, y in _used(a, b, ids, "bloom"):
+        matrix[x][y] += 1
+    pairs = []
+    for i, x in enumerate(BLOOM_LEVELS):
+        for y in BLOOM_LEVELS[i + 1:]:
+            count = matrix[x][y] + matrix[y][x]
+            if count:
+                pairs.append({"levels": (x, y), "count": count, "a_b": matrix[x][y], "b_a": matrix[y][x]})
+    pairs.sort(key=lambda p: -p["count"])  # eşitlikte düzey sırası korunur
+    return {"matrix": matrix, "confused": pairs[:CONFUSED_PAIRS], "all_pairs": pairs}
+
+
+def flaw_disagreement(a: dict[str, Label], b: dict[str, Label], ids: list[str]) -> dict:
+    """1-19 ve A için yalnız A / yalnız B / ikisi birlikte. Yalnızca iki tarafta da "Hatalı maddeler"i geçerli sorular."""
+    names = flaw_names()  # Türkçe adlar (yönerge, Bölüm 4); A için common.KEY_WRONG_NAME
+    compared = [i for i in ids if i in a and i in b and a[i].flaws is not None and b[i].flaws is not None
+                and a[i].key_wrong is not None and b[i].key_wrong is not None]
+
+    def marked(label: Label, item) -> bool:
+        return label.key_wrong if item == KEY_WRONG_MARK else item in label.flaws
+
+    items = []
+    for item in [*range(1, MAX_FLAWS + 1), KEY_WRONG_MARK]:
+        only_a = sum(marked(a[i], item) and not marked(b[i], item) for i in compared)
+        only_b = sum(marked(b[i], item) and not marked(a[i], item) for i in compared)
+        both = sum(marked(a[i], item) and marked(b[i], item) for i in compared)
+        items.append({"item": str(item), "name": KEY_WRONG_NAME if item == KEY_WRONG_MARK else names.get(item, ""),
+                      "only_a": only_a, "only_b": only_b, "both": both, "disagreement": only_a + only_b})
+    items.sort(key=lambda r: -r["disagreement"])  # eşitlikte madde sırası korunur
+    candidates = [r for r in items if r["disagreement"] > 0][:CANDIDATE_COUNT]
+    return {"compared": len(compared), "items": items, "candidates": candidates}
+
+
+def acceptability(a: dict[str, Label], b: dict[str, Label], ids: list[str], alpha: float) -> list[dict]:
+    """Birincil (A kuralıyla) ve ek (yalnızca 19 madde) kabul edilebilirlikte iki tarafın oranı ve karar uyumu."""
+    result = []
+    for name, field in (("Birincil (anahtar yanlış kuralıyla)", "acceptable"), ("Ek (yalnızca 19 madde)", "acceptable_flaws_only")):
+        values_a = [getattr(a[i], field) for i in ids if i in a and getattr(a[i], field) is not None]
+        values_b = [getattr(b[i], field) for i in ids if i in b and getattr(b[i], field) is not None]
+        used = _used(a, b, ids, field)
+        result.append({"name": name, "field": field,
+                       "a": wilson(sum(values_a), len(values_a), alpha), "b": wilson(sum(values_b), len(values_b), alpha),
+                       "agree": sum(x == y for x, y in used), "disagree": sum(x != y for x, y in used), "n": len(used)})
+    return result
+
+
+# --- Geçersiz hücreler ---------------------------------------------------------------------------
+
+
+def row_numbers(path: Path) -> dict[str, int]:
+    """Kimlik -> Excel satır numarası ("Sorular" sayfası)."""
+    sheet = load_workbook(path, data_only=True)[SHEET_QUESTIONS]
+    header = [c.value for c in sheet[1]]
+    column = header.index(COL_ID) + 1
+    rows = {}
+    for row in range(2, sheet.max_row + 1):
+        value = sheet.cell(row, column).value
+        if value and value != DESCRIPTION_LABEL:
+            rows.setdefault(str(value), row)
+    return rows
+
+
+def corrections(problems: list[Problem], rater: str, path: Path) -> list[dict]:
+    rows = row_numbers(path)
+    return [{"rater": rater, "row": rows.get(p.id), "id": p.id, "column": p.column, "value": p.value, "reason": p.reason}
+            for p in problems]
+
+
+def question_texts(path: Path) -> dict[str, str]:
+    rows = load_workbook(path, data_only=True)[SHEET_QUESTIONS].iter_rows(values_only=True)
+    header = list(next(rows))
+    i, q = header.index(COL_ID), header.index(COL_QUESTION)
+    return {str(r[i]): r[q] for r in rows if r[i] and r[i] != DESCRIPTION_LABEL}
+
+
+# --- Rapor ---------------------------------------------------------------------------------------
+
+
+def build(a_path: Path, b_path: Path, key_path: Path, alpha: float = DEFAULT_ALPHA,
+          sure_a: str | None = None, sure_b: str | None = None) -> dict:
+    """Bütün sonuçlar. Süre biçimi hatalıysa hiçbir şey hesaplanmadan TrialReportError."""
+    key = load_key(key_path)
+    ids = sorted(key["questions"])
+    times = {}
+    for rater, text in (("A", sure_a), ("B", sure_b)):
+        if text is not None:
+            times[rater] = parse_sessions(text)
+    a, problems_a = read_labels(a_path, ids)
+    b, problems_b = read_labels(b_path, ids)
+    rows = criteria(a, b, ids, alpha)
+    timings = {rater: timing(sessions, len(ids)) for rater, sessions in times.items()}
+    return {
+        "alpha": alpha,
+        "question_count": len(ids),
+        "corrections": corrections(problems_a, "A", a_path) + corrections(problems_b, "B", b_path),
+        "criteria": rows,
+        "ranking": ranking(rows),
+        "bloom": bloom_crosstab(a, b, ids),
+        "flaws": flaw_disagreement(a, b, ids),
+        "acceptability": acceptability(a, b, ids, alpha),
+        "timing": timings,
+        "disagreements": disagreements(a, b, ids),
+    }
+
+
+def _name(result: dict, field: str | None) -> str:
+    return next((r["name"] for r in result["criteria"] if r["field"] == field), "yok")
+
+
+def _kappa_cells(row: dict | None) -> list[str]:
+    if row is None:
+        return ["—", "—"]
+    return [num(row["kappa"]), interval(row["ci_low"], row["ci_high"])]
+
+
+def render(result: dict) -> str:
+    level = round((1 - result["alpha"]) * 100)
+    lines = ["# Deneme etiketlemesi raporu", ""]
+    if result["corrections"]:
+        lines += [f"## {CORRECTIONS_TITLE}", "",
+                  "Aşağıdaki hücreler geçersiz ya da eksik; değerlendiriciye düzelttirilmeli. Analiz geçerli hücrelerle yapıldı.", ""]
+        lines += table(["Değerlendirici", "Satır", "Sütun", "Değer", "Hata"],
+                       [[c["rater"], c["row"] if c["row"] else "dosyada yok", c["column"],
+                         "(kimlik)" if c["column"] == COL_ID else c["value"], c["reason"]] for c in result["corrections"]])
+        lines.append("")
+    lines += [f"**Yöntem notu:** {NOTE}", "",
+              f"Soru: {result['question_count']}. Tartışmadan önceki etiketler. Raporda koşul ve modelin istemde istediği "
+              "Bloom düzeyi yer almaz (tartışma kör yapılır).", "", "## Ölçüt bazında uyum", ""]
+    lines += table(["Ölçüt", "n", "Ham uyum", f"%{level} GA (Wilson)", "Kappa", f"%{level} GA", "Ağırlıklı kappa",
+                    f"%{level} GA (ağırlıklı)", "Not"],
+                   [[r["name"], r["n"], num(r["raw"]["rate"]), interval(r["raw"]["ci_low"], r["raw"]["ci_high"]),
+                     *_kappa_cells(r["plain"]), *_kappa_cells(r["weighted"]),
+                     (r["plain"] or r["weighted"])["note"] or ""] for r in result["criteria"]])
+    lines += ["", "Ham uyum: iki değerlendiricinin aynı kategoriyi verdiği soruların oranı. Ağırlıklı kappa doğrusal "
+              "ağırlıklıdır (yalnızca sıralı ölçütlerde). Kappa güven aralığı büyük örneklem yaklaşımıdır.", "",
+              "## En çok ayrışılan ölçüt", ""]
+    by_field = {r["field"]: r for r in result["criteria"]}
+    lines += table(["Sıra", "Ölçüt", "n", "Ham uyum", "Kappa"],
+                   [[i, by_field[f]["name"], by_field[f]["n"], num(by_field[f]["raw"]["rate"]),
+                     num(by_field[f]["plain"]["kappa"]) if by_field[f]["plain"] else "—"]
+                    for i, f in enumerate(result["ranking"]["order"], 1)])
+    low_raw, low_kappa = result["ranking"]["lowest_raw"], result["ranking"]["lowest_kappa"]
+    lines += ["", f"- En düşük ham uyumlu ölçüt: **{_name(result, low_raw)}**.",
+              f"- En düşük kappalı ölçüt: **{_name(result, low_kappa)}**."]
+    if low_raw and low_kappa and low_raw != low_kappa:
+        lines.append("- İkisi farklı: kategoriler dengesiz dağıldığında kappa ham uyumdan farklı bir tablo gösterebilir.")
+    bloom = result["bloom"]
+    lines += ["", "### Bloom düzeyinde ayrışmanın yönü", "", "Satır değerlendirici A, sütun değerlendirici B.", ""]
+    lines += table(["A \\ B", *BLOOM_LEVELS], [[x, *(bloom["matrix"][x][y] for y in BLOOM_LEVELS)] for x in BLOOM_LEVELS])
+    lines += ["", "En sık karışan düzey çiftleri:", ""]
+    lines += [f"- {p['levels'][0]} ↔ {p['levels'][1]}: {p['count']} soru (A {p['levels'][0]} / B {p['levels'][1]}: {p['a_b']}; "
+              f"A {p['levels'][1]} / B {p['levels'][0]}: {p['b_a']})" for p in bloom["confused"]] or ["- Karışan çift yok."]
+    flaws = result["flaws"]
+    lines += ["", "## Yazım maddeleri bazında ayrışma", "",
+              f"İki değerlendiricinin de \"Hatalı maddeler\" hücresi geçerli olan soru: {flaws['compared']}. "
+              f"{KEY_WRONG_MARK} = {KEY_WRONG_NAME.lower()} (Moore vd. listesinin maddesi değil). Ayrışma = yalnız değerlendirici A + yalnız değerlendirici B.", ""]
+    lines += table(["Madde", "Ad", "Yalnız değerlendirici A", "Yalnız değerlendirici B", "İkisi birlikte", "Ayrışma"],
+                   [[r["item"], r["name"], r["only_a"], r["only_b"], r["both"], r["disagreement"]] for r in flaws["items"]])
+    lines += ["", "**Yönerge 2. sürümünde netleştirilecek adaylar** (en çok ayrışılan maddeler):", ""]
+    lines += [f"{i}. Madde {r['item']} ({r['name']}): {r['disagreement']} soruda ayrışma" for i, r in enumerate(flaws["candidates"], 1)] \
+        or ["Ayrışılan madde yok."]
+    lines += ["", "## Kabul edilebilirlik", ""]
+    lines += table(["", "A: kabul edilebilir", "A oranı", "B: kabul edilebilir", "B oranı", "Kararda uyuşan", "Kararda uyuşmayan"],
+                   [[r["name"], f"{r['a']['k']} / {r['a']['n']}", num(r["a"]["rate"]), f"{r['b']['k']} / {r['b']['n']}",
+                     num(r["b"]["rate"]), r["agree"], r["disagree"]] for r in result["acceptability"]])
+    lines += ["", "Birincil: anahtar yanlış (A) işaretli soru kabul edilemez; ek: A hesaba katılmadan, yalnızca 19 maddeye göre.",
+              "", "## Puanlama süresi", ""]
+    if not result["timing"]:
+        lines.append("Süre bilgisi girilmedi.")
+    else:
+        rows, per = [], []
+        for rater, t in result["timing"].items():
+            rows.append([rater, len(t["sessions"]), t["minutes"], t["questions"], num(t["per_question"], 2)])
+            if t["per_question"] is not None:
+                per.append(t["per_question"])
+        lines += table(["Değerlendirici", "Oturum", "Toplam dakika", "Toplam soru", "Soru başına dakika"], rows)
+        if len(per) == 2:
+            lines += ["", f"İki değerlendiricinin soru başına ortalaması: {num(sum(per) / 2, 2)} dakika."]
+        for rater, t in result["timing"].items():
+            if t["warning"]:
+                lines += ["", f"**Uyarı ({rater}):** {t['warning']}"]
+    return "\n".join(lines).rstrip("\n") + "\n"
+
+
+def _sheet(wb: Workbook, title: str, headers: list[str], rows: list[list], widths: dict | None = None) -> None:
+    sheet = wb.create_sheet(title)
+    sheet.append(headers)
+    for cell in sheet[1]:
+        cell.font = Font(bold=True)
+    for row in rows:
+        sheet.append(row)
+    for letter, width in (widths or {}).items():
+        sheet.column_dimensions[letter].width = width
+    sheet.freeze_panes = "A2"
+
+
+def write_appendix(path: Path, result: dict, a_path: Path) -> None:
+    """Madde bazında ayrışma, Bloom çapraz tablosu, anlaşmazlıklar (kimlik ve soru metniyle) ve düzeltilecek hücreler."""
+    wb = Workbook()
+    wb.properties.creator = ""
+    wb.remove(wb.active)
+    _sheet(wb, "Madde bazında ayrışma", ["Madde", "Ad", "Yalnız değerlendirici A", "Yalnız değerlendirici B", "İkisi birlikte", "Ayrışma"],
+           [[r["item"], r["name"], r["only_a"], r["only_b"], r["both"], r["disagreement"]] for r in result["flaws"]["items"]],
+           {"B": 40})
+    matrix = result["bloom"]["matrix"]
+    _sheet(wb, "Bloom çapraz tablosu", ["A \\ B", *BLOOM_LEVELS], [[x, *(matrix[x][y] for y in BLOOM_LEVELS)] for x in BLOOM_LEVELS],
+           {"A": 16})
+    texts = question_texts(a_path)
+    _sheet(wb, "Anlaşmazlıklar", [COL_ID, COL_QUESTION, "Alan", "Değerlendirici A", "Değerlendirici B"],
+           [[d["id"], texts.get(d["id"], ""), d["field"], d["a"], d["b"]] for d in result["disagreements"]],
+           {"B": 60, "C": 28})
+    _sheet(wb, CORRECTIONS_TITLE, ["Değerlendirici", "Satır", COL_ID, "Sütun", "Değer", "Hata"],
+           [[c["rater"], c["row"], c["id"], c["column"], c["value"], c["reason"]] for c in result["corrections"]],
+           {"F": 60})
+    for sheet in wb:
+        for row in sheet.iter_rows(min_row=2):
+            for cell in row:
+                if isinstance(cell.value, str):
+                    cell.data_type = "s"  # "= 10" gibi bir metin formüle dönüşmesin
+                    cell.alignment = Alignment(wrap_text=True, vertical="top")
+    wb.save(path)
+
+
+def run(a_path: Path, b_path: Path, key_path: Path, out_dir: Path, alpha: float = DEFAULT_ALPHA,
+        sure_a: str | None = None, sure_b: str | None = None) -> dict:
+    # Ek dosyada soru metinleri ve kimlikler var: depo içine yazılmaz (hiçbir şey oluşturulmadan denetlenir)
+    check_outside_repo(out_dir, "Deneme raporu klasörü (--cikti)",
+                       "rapor ekinde soru metinleri ve kimlikler var; özet rapor depoya sonra elle konur. "
+                       "Depo dışında bir klasör verin")
+    result = build(a_path, b_path, key_path, alpha, sure_a, sure_b)
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / REPORT_FILE).write_text(render(result), encoding="utf-8")
+    write_appendix(out_dir / APPENDIX_FILE, result, a_path)
+    return result
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Deneme etiketlemesinin sonuç raporunu üretir.")
+    parser.add_argument("--a", type=Path, required=True, help="Değerlendirici A dosyası (tartışma öncesi)")
+    parser.add_argument("--b", type=Path, required=True, help="Değerlendirici B dosyası (tartışma öncesi)")
+    parser.add_argument("--anahtar", type=Path, required=True)
+    parser.add_argument("--cikti", type=Path, required=True, help="Rapor klasörü; depo dışında olmalı")
+    parser.add_argument("--sure-a", help=f"A'nın oturumları: {SESSION_FORMAT}")
+    parser.add_argument("--sure-b", help=f"B'nin oturumları: {SESSION_FORMAT}")
+    parser.add_argument("--alfa", type=float, default=DEFAULT_ALPHA)
+    args = parser.parse_args(argv)
+    try:
+        result = run(args.a, args.b, args.anahtar, args.cikti, args.alfa, args.sure_a, args.sure_b)
+    except (TrialReportError, InsideRepoError) as exc:
+        print(f"Hata: {exc}")
+        return 1
+    counts = {r: sum(c["rater"] == r for c in result["corrections"]) for r in ("A", "B")}
+    print(f"Geçersiz ya da eksik hücre: A dosyasında {counts['A']}, B dosyasında {counts['B']}.")
+    print(f"Rapor yazıldı: {Path(args.cikti) / REPORT_FILE} ve {APPENDIX_FILE}.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
