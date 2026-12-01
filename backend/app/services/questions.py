@@ -16,7 +16,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ValidationError, field_validator
 
-from app.services.llm import LLMClient, LLMError
+from app.services.llm import LLMClient, LLMContentError, LLMError
 from app.services.prompts import BLOCK_SECONDS, fill_prompt, load_prompt, transcript_context
 from app.services.quotes import QuoteLocator, normalize
 from app.services.transcript import Transcript
@@ -106,14 +106,15 @@ def build_user_prompt(transcript: Transcript, count: int, block_seconds: float =
 def parse_questions(raw: str) -> list[_QuestionModel]:
     """LLM yanıtını ayrıştırır; yapısı bozuk sorular tek tek atılır.
 
-    Yanıtın tamamı JSON değilse ya da `questions` listesi yoksa LLMError fırlatılır.
+    Yanıtın tamamı JSON değilse ya da `questions` listesi yoksa LLMContentError (bir
+    LLMError) fırlatılır.
     """
     try:
         data = json.loads(raw)
     except json.JSONDecodeError as exc:
-        raise LLMError("LLM yanıtı geçerli JSON değil.") from exc
+        raise LLMContentError("LLM yanıtı geçerli JSON değil.") from exc
     if not isinstance(data, dict) or not isinstance(data.get("questions"), list):
-        raise LLMError("LLM yanıtında 'questions' listesi yok.")
+        raise LLMContentError("LLM yanıtında 'questions' listesi yok.")
 
     valid = []
     for i, item in enumerate(data["questions"]):

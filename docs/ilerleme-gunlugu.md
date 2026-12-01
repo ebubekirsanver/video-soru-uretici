@@ -1134,3 +1134,42 @@ RAG koşulunun (AS1) altyapısı kuruldu. API, istemler, soru üretimi ve fronte
 - **Bilinen sınırlar:**
   - Gerçek etiketle çalıştırılmadı (değerlendirici dosyaları henüz gelmedi).
   - Madde adları yönergenin Bölüm 4 tablosuna bağlı; tablo biçimi değişirse betik anlaşılır bir hatayla durur.
+
+## Ana deney üretim protokolü ve betiği (2026-11-30)
+
+- **Ne yapıldı:**
+  - **Protokol:** `docs/ana-deney-protokolu.md`, kullanıcının metniyle. Kullanıcının sonradan verdiği iki madde "Yeniden üretim kuralı"na eklendi: tek konunun geçersiz yanıtı yalnızca o konuyu invalid yapar; OpenAI istemcisinin iç denemeleri kayda girmez. Sonra üç madde daha: transkriptin yalnızca `tr` listesiyle önbellekten okunması (Adımlar 1), kurtarılamayan hatada üretimin durup `--eksik` ile sürdürülmesi (Yeniden üretim kuralı), gizli bilgi taramasında yalnızca API anahtarının durdurması (Kayıt ve körleme).
+  - **Backend (kullanıcı kararı):**
+    - `llm.py`: `LLMCallError` (OpenAI çağrısı yanıt alınamadan başarısız) ve `LLMContentError` (boş metin) eklendi; ikisi de `LLMError`.
+    - `questions.parse_questions` JSON olmayan ya da listesiz yanıtta `LLMContentError` veriyor.
+    - `topic_questions.py`: tek bir konunun içerik hatası istek düşürmek yerine o konunun `invalid` sonucu oluyor (`per_topic[].content_error`). OpenAI çağrı hataları isteği yine 502 ile düşürüyor.
+    - Taban çizgisi ve diğer yollar aynı (hepsi `LLMError` yakalıyor). İstem dosyaları ve dondurulmuş ayarlar değişmedi. Kayıt sürümü 10'da kaldı: yeni alan isteğe bağlı ve mevcut testler sürümü 10 olarak sabitliyor.
+  - **Dondurma sabiti:** `app/frozen.py` (istem özetleri ve ayarlar). `test_ana_deney_dondurma.py` ve betik aynı sabiti kullanıyor; değerler commit'li eski testtekilerle birebir aynı (karşılaştırıldı).
+  - **Betik:** `backend/experiment/ana_deney.py`. Kuru çalıştırma varsayılan.
+    - `--calistir` öncesi denetimler: istem özetleri, etkin ayarlar, `backend/app`'in temiz olması, depo dışı çıktı, SAVE_RUNS, önbellek, dil listesi `tr`, transkriptler.
+    - Akış: konu çıkarma (en fazla 2 kez daha) → services/bloom.py eşlemesi (istekte açıkça) → full → rag.
+    - Teknik hata listesi (502 + OpenAI bağlantı / zaman aşımı / 429 / 5xx) en fazla 2 kez daha deneniyor ve kayda yazılıyor.
+    - Yanıt dönen koşul yeniden çalışmıyor; `--eksik` yalnızca yanıt dönmemiş koşulları tamamlıyor; var olan dosyanın üzerine yazılmıyor.
+    - Gizli bilgi taraması: yalnızca gerçek API anahtarı deseni (`sk-...`) dosya yazımını engelliyor ve üretimi durduruyor; diğer desenler `gizli_bilgi_uyarilari` alanına (sonuç dosyası ve `uretim-ozeti.md`) JSON yolu ve desen adıyla yazılıyor, eşleşen metin yazılmıyor. Sonuç dosyaları export'un okuduğu "runs" biçiminde. 12 video bitince `uretim-ozeti.md` yazılıyor.
+  - **Belgeler:** `backend/experiment/README.md`, yol haritası.
+- **Nasıl doğrulandı:**
+  - `backend/tests/test_ana_deney.py`: 34 test, sahte LLM, sahte gömme ve sahte transkriptlerle.
+    - Kuru çalıştırma istek atmıyor, dosya yazmıyor.
+    - Değişmiş istem özeti, model, sıcaklık ya da k ile istek atılmadan duruluyor.
+    - Depo içi çıktı ve eksik transkript reddediliyor.
+    - İki koşulda aynı konular ve düzeyler; full, rag'den önce.
+    - Bloom eşlemesi services/bloom.py ile aynı.
+    - Teknik hata listesi.
+    - 503'ün iki kez yeniden denenmesi, üçüncü hatada durma.
+    - Boş ya da geçersiz yanıtta yeniden deneme olmaması.
+    - Teknik olmayan hatada durma ve `--eksik` ile yanıt dönmüş koşulun korunması.
+    - Konu çıkarma denemeleri; var olan dosyanın korunması.
+    - Gizli bilgi: API anahtarında dosya yazılmaması; diğer desenlerde üretimin sürmesi ve uyarıların alan/desen adıyla dosyaya ve özete yazılması.
+    - 12 videoluk sahte üretimin export ile 144 soruluk değerlendirici dosyası ve anahtar vermesi; özetteki SHA-256 değerlerinin tutması.
+  - `pytest`: 714 test geçti (dondurma testi dahil).
+  - Gerçek önbellekle kuru çalıştırma: 12 videonun transkripti önbellekte; istek atılmadı, dosya yazılmadı.
+- **Bilinen sınırlar:**
+  - Gerçek çağrıyla çalıştırılmadı (gerçek üretim Bahar 3–4).
+  - Teknik hata ayrımı API'nin hata metnine dayanıyor; OpenAI kütüphanesinin metinleri değişirse liste güncellenmeli.
+  - Gizli bilgi uyarıları (ör. Python sorusunda `token =`) üretimi durdurmaz; sonuç dosyaları depoya kopyalanmadan önce CLAUDE.md kural 5'e göre ayrıca taranmalı.
+  - Ana deney export'u `TRANSCRIPT_LANGUAGES=tr` ile yapılmalı.

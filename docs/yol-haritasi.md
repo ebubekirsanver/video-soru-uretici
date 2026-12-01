@@ -169,6 +169,11 @@ Danışmanın Hafta-1 geri bildiriminden sonra literatür değerlendirmesi yenid
   - **Ne zaman:** hiçbir soru puanlanmadan önce eklendi (puanlama öncesi netleştirme).
   - **Ek sonuç:** şeffaflık için AS1'in kabul edilebilirlik sonucu ek olarak kural uygulanmadan, yalnızca 19 maddeye göre de verilecek.
   - Yönerge metni değerlendirici ve uzman dosyalarının "Yönerge" sayfasına yazılıyor; deneme etiketlemesi dosyaları bu kuralla yeniden üretildi (`docs/bulgular/degerlendirme-denemesi-2/`).
+- **Ana deney üretim protokolü ve betiği (2026-11-30):**
+  - Üretim kuralları çalıştırmadan önce `docs/ana-deney-protokolu.md` dosyasına yazıldı: konu çıkarma, Bloom eşlemesi, önce tam transkript sonra RAG, yeniden deneme yalnızca hiç yanıt alınamayan teknik hatalarda, sonuç dosyalarının depo dışında tutulması ve özet değerlerinin commit'lenmesi.
+  - Betik `backend/experiment/ana_deney.py`: kuru çalıştırma varsayılan; `--calistir` ile, dondurma denetimi ve diğer denetimler geçerse gerçek üretim.
+  - Backend'de tek bir konunun geçersiz model yanıtı artık yalnızca o konuyu "invalid" yapıyor.
+  - **Gerçek çalıştırma Bahar 3–4. haftalarda yapılacak.**
 - **İstem (2026-11-04):** Pilot 2'den sonra ana deney istemi `questions-v3` olarak donduruldu (git etiketi `istem-v3-ana-deney`); `questions-v4` kullanılmayacak. Gerekçe: docs/bulgular/pilot-2/pilot-2.md, "Karar".
 
 ### İkincil deneyler

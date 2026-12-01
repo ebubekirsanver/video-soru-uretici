@@ -40,7 +40,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Literal
 
 from app.services.bloom import example_text, get_level
-from app.services.llm import LLMClient, LLMTruncated
+from app.services.llm import LLMClient, LLMContentError, LLMTruncated
 from app.services.prompts import BLOCK_SECONDS, load_prompt, transcript_context
 from app.services.questions import Question, drop_duplicates, parse_questions, verify_candidates
 from app.services.retrieval import RetrievedChunk, TranscriptIndex
@@ -131,6 +131,9 @@ class TopicTrace:
     bloom_level: str | None = None  # hedef düzey
     skip_reason: str | None = None  # yalnızca v4: modelin boş liste gerekçesi
     truncated: bool = False  # yanıt token sınırında kesildi (outcome "invalid")
+    # Model yanıtı boş, JSON değil ya da "questions" listesi yok (outcome "invalid"); ana deney
+    # protokolü: yalnızca o konu invalid sayılır, istekteki diğer konular korunur
+    content_error: str | None = None
 
 
 @dataclass
@@ -183,7 +186,9 @@ def generate_topic_questions(
     max_tokens: konu başına yanıtın en çok çıktı token sayısı.
 
     Model bir konu için soru döndürmezse (boş liste) o konu atlanır, hata
-    verilmez. Her konunun sonucu (`ok` / `empty` / `invalid` / `duplicate`)
+    verilmez. Bir konunun yanıtı boş metin, JSON olmayan metin ya da "questions"
+    listesiz gelirse (LLMContentError) yalnızca o konu "invalid" olur; OpenAI çağrı
+    hataları (LLMCallError) isteği düşürür. Her konunun sonucu (`ok` / `empty` / `invalid` / `duplicate`)
     `TopicTrace.outcome` alanında tutulur.
     """
     if context_mode not in ("full", "rag"):
@@ -227,7 +232,18 @@ def generate_topic_questions(
                 topic, context_word_count(context), False, retrieved, "invalid", bloom_level, truncated=True,
             ))
             continue
-        parsed = parse_questions(raw)
+        except LLMContentError as exc:
+            traces.append(TopicTrace(
+                topic, context_word_count(context), False, retrieved, "invalid", bloom_level, content_error=str(exc),
+            ))
+            continue
+        try:
+            parsed = parse_questions(raw)
+        except LLMContentError as exc:
+            traces.append(TopicTrace(
+                topic, context_word_count(context), False, retrieved, "invalid", bloom_level, content_error=str(exc),
+            ))
+            continue
         # parse_questions başarılıysa yanıt bir "questions" listesi içerir
         data = json.loads(raw)
         returned = len(data["questions"])

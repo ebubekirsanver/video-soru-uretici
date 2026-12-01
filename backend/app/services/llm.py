@@ -17,6 +17,22 @@ class LLMError(Exception):
     """LLM çağrısı başarısız oldu ya da yanıt kullanılamaz."""
 
 
+class LLMCallError(LLMError):
+    """OpenAI çağrısı yanıt alınamadan başarısız oldu (bağlantı, zaman aşımı, 429, 5xx, 4xx).
+
+    Ana deney protokolüne göre bağlantı, zaman aşımı, 429 ve 5xx teknik hatadır; video-koşul
+    isteği betik düzeyinde yeniden denenebilir (experiment/ana_deney.py).
+    """
+
+
+class LLMContentError(LLMError):
+    """Model yanıt döndürdü ama içerik kullanılamıyor (boş metin, JSON değil, beklenen liste yok).
+
+    Konu tabanlı soru üretiminde yalnızca o konu "invalid" sayılır (ana deney protokolü,
+    "Yeniden üretim kuralı"); diğer yollarda LLMError gibi davranır.
+    """
+
+
 class LLMNotConfigured(LLMError):
     """LLM için gerekli ayar (örneğin API anahtarı) tanımlı değil."""
 
@@ -91,7 +107,7 @@ class OpenAIClient:
                 **kwargs,
             )
         except OpenAIError as exc:
-            raise LLMError(f"OpenAI çağrısı başarısız: {exc}") from exc
+            raise LLMCallError(f"OpenAI çağrısı başarısız: {exc}") from exc
 
         # Token sayıları yalnızca ölçüm için saklanır; dönüş değeri yine metindir
         _record_usage(getattr(response, "usage", None))
@@ -100,7 +116,7 @@ class OpenAIClient:
             raise LLMTruncated(f"LLM yanıtı {max_tokens} token sınırında kesildi.")
         content = response.choices[0].message.content
         if not content:
-            raise LLMError("LLM boş yanıt döndürdü.")
+            raise LLMContentError("LLM boş yanıt döndürdü.")
         return content
 
 

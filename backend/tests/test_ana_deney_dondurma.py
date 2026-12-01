@@ -6,32 +6,20 @@ ile çıkarabiliyor; istem dosyaları da Python'da satır sonları çevrilerek o
 Böylece özet, depodaki içerikle (c0c68cd) aynıdır ve bilgisayardan bilgisayara değişmez.
 """
 
-import hashlib
 import inspect
 
 import pytest
 
 from app.config import Settings
+# Dondurulmuş özetler ve ayarlar tek yerde (app/frozen.py); experiment/ana_deney.py de aynı sabiti kullanır
+from app.frozen import FROZEN_PROMPT_SHA256 as FROZEN_SHA256
+from app.frozen import normalized_sha256
 from app.schemas import QuestionsRequest
 from app.services.chunking import CHUNKING_VERSION
 from app.services.llm import OpenAIClient, get_llm
-from app.services.prompts import PROMPT_DIR
 from app.services.similarity import SIMILARITY_THRESHOLD
 from app.services.topic_questions import PROMPT_FILES, PROMPT_VERSION_V3, generate_topic_questions
 from app.services.topics import PROMPT_VERSION as TOPICS_PROMPT_VERSION
-
-FROZEN_SHA256 = {
-    "questions_v3_system.txt": "26d2b278157b624ded86e876770cdbe717f28e13f5e1edf94550563eb2b2f200",
-    "questions_v3_user.txt": "fb3afd1e683db116fdd39b05eccb9568fa84871eab8ff593ee8f8c2c37dab2f0",
-    "bloom_levels.json": "29c6df32b4541d8f3dd0ff59749e1646a539bc9e7f8598588962b6441adbdd95",
-    "topics_v1_system.txt": "943ab874bdf9a8786991fff1283797c1438b7efa491fda4dba9a0991ca526660",
-    "topics_v1_user.txt": "68969432197ff661ec6a4957b243fc36be24501c7785f9c418a0b0c4962f0f4d",
-}
-
-
-def normalized_sha256(name: str) -> str:
-    data = (PROMPT_DIR / name).read_bytes().replace(b"\r\n", b"\n")
-    return hashlib.sha256(data).hexdigest()
 
 
 @pytest.mark.parametrize("name", sorted(FROZEN_SHA256))
