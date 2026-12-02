@@ -9,7 +9,9 @@ yeniden kullanır; onlara ek olarak şunları verir:
 - Bloom düzeyinde 6×6 çapraz tablo (satır A, sütun B) ve en sık karışan üç düzey çifti,
 - yazım maddeleri (1-19 ve A) bazında yalnız A / yalnız B / ikisi birlikte sayıları,
 - birincil (A kuralıyla) ve ek (yalnızca 19 madde) kabul edilebilirlik,
-- puanlama süresi (--sure-a / --sure-b).
+- puanlama süresi (--sure-a / --sure-b),
+- ölçüt başına ağırlıksız Gwet AC1 ve bootstrap aralığı (2026-12-02; agreement.ac1_rows,
+  B = 2000, tohum 20261202; kappa birincildir).
 
 Raporda koşul ve modelin hedeflediği Bloom düzeyi yoktur (tartışma toplantısı kör
 yapılır; agreement.py'deki kuralla aynı). deneme-raporu.md soru metni ve kimlik içermez;
@@ -32,7 +34,7 @@ from pathlib import Path
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font
 
-from evaluation.agreement import disagreements
+from evaluation.agreement import AC1_BOOTSTRAP_NOTE, AC1_REPLICATES, AC1_SEED, ac1_cells, ac1_rows, disagreements
 from evaluation.common import (
     BLOOM_LEVELS,
     COL_ID,
@@ -59,6 +61,8 @@ REPORT_FILE = "deneme-raporu.md"
 APPENDIX_FILE = "deneme-raporu-ek.xlsx"
 NOTE = ("Deneme etiketlemesi pilot sorularla yapılmıştır; sonuçlar ana deneye girmez, yönergenin netleştirilmesi için "
         "kullanılır. 69 soru kappa için küçük bir örneklemdir; güven aralıklarıyla birlikte yorumlanmalıdır.")
+AC1_SENTENCE = ("Ham uyumu yüksek ama kappası düşük bir ölçütte AC1 de verilmiştir; kategoriler dengesizse AC1 kappadan "
+                "yüksek çıkabilir (Gwet, 2008).")
 CORRECTIONS_TITLE = "Düzeltilmesi gereken hücreler"
 CANDIDATE_COUNT = 5  # "yönerge 2. sürümünde netleştirilecek adaylar"
 CONFUSED_PAIRS = 3
@@ -259,6 +263,9 @@ def build(a_path: Path, b_path: Path, key_path: Path, alpha: float = DEFAULT_ALP
     a, problems_a = read_labels(a_path, ids)
     b, problems_b = read_labels(b_path, ids)
     rows = criteria(a, b, ids, alpha)
+    # AC1 (ek ölçü): ölçüt başına, ağırlıksız; tek üreteç random.Random(AC1_SEED), ölçütler sırayla
+    plain = [{"field": r["field"], "weighted": False} for r in rows]
+    rows = [{**r, "ac1": item} for r, item in zip(rows, ac1_rows(plain, a, b, ids, alpha=alpha))]
     timings = {rater: timing(sessions, len(ids)) for rater, sessions in times.items()}
     return {
         "alpha": alpha,
@@ -298,23 +305,27 @@ def render(result: dict) -> str:
               f"Soru: {result['question_count']}. Tartışmadan önceki etiketler. Raporda koşul ve modelin istemde istediği "
               "Bloom düzeyi yer almaz (tartışma kör yapılır).", "", "## Ölçüt bazında uyum", ""]
     lines += table(["Ölçüt", "n", "Ham uyum", f"%{level} GA (Wilson)", "Kappa", f"%{level} GA", "Ağırlıklı kappa",
-                    f"%{level} GA (ağırlıklı)", "Not"],
+                    f"%{level} GA (ağırlıklı)", "Not", "AC1", f"AC1 %{level} GA (bootstrap)"],
                    [[r["name"], r["n"], num(r["raw"]["rate"]), interval(r["raw"]["ci_low"], r["raw"]["ci_high"]),
                      *_kappa_cells(r["plain"]), *_kappa_cells(r["weighted"]),
-                     (r["plain"] or r["weighted"])["note"] or ""] for r in result["criteria"]])
+                     (r["plain"] or r["weighted"])["note"] or "", *ac1_cells(r.get("ac1"))] for r in result["criteria"]])
     lines += ["", "Ham uyum: iki değerlendiricinin aynı kategoriyi verdiği soruların oranı. Ağırlıklı kappa doğrusal "
-              "ağırlıklıdır (yalnızca sıralı ölçütlerde). Kappa güven aralığı büyük örneklem yaklaşımıdır.", "",
+              "ağırlıklıdır (yalnızca sıralı ölçütlerde). Kappa güven aralığı büyük örneklem yaklaşımıdır.",
+              "AC1: Gwet (2008), ek ölçü (kappa birincildir); ağırlıksız, sıralı ölçütlerde de. "
+              + AC1_BOOTSTRAP_NOTE.format(replicates=AC1_REPLICATES, seed=AC1_SEED), "",
               "## En çok ayrışılan ölçüt", ""]
     by_field = {r["field"]: r for r in result["criteria"]}
-    lines += table(["Sıra", "Ölçüt", "n", "Ham uyum", "Kappa"],
+    lines += table(["Sıra", "Ölçüt", "n", "Ham uyum", "Kappa", "AC1"],
                    [[i, by_field[f]["name"], by_field[f]["n"], num(by_field[f]["raw"]["rate"]),
-                     num(by_field[f]["plain"]["kappa"]) if by_field[f]["plain"] else "—"]
+                     num(by_field[f]["plain"]["kappa"]) if by_field[f]["plain"] else "—",
+                     *ac1_cells(by_field[f].get("ac1"), with_interval=False)]
                     for i, f in enumerate(result["ranking"]["order"], 1)])
     low_raw, low_kappa = result["ranking"]["lowest_raw"], result["ranking"]["lowest_kappa"]
     lines += ["", f"- En düşük ham uyumlu ölçüt: **{_name(result, low_raw)}**.",
               f"- En düşük kappalı ölçüt: **{_name(result, low_kappa)}**."]
     if low_raw and low_kappa and low_raw != low_kappa:
         lines.append("- İkisi farklı: kategoriler dengesiz dağıldığında kappa ham uyumdan farklı bir tablo gösterebilir.")
+    lines += ["", AC1_SENTENCE]
     bloom = result["bloom"]
     lines += ["", "### Bloom düzeyinde ayrışmanın yönü", "", "Satır değerlendirici A, sütun değerlendirici B.", ""]
     lines += table(["A \\ B", *BLOOM_LEVELS], [[x, *(bloom["matrix"][x][y] for y in BLOOM_LEVELS)] for x in BLOOM_LEVELS])

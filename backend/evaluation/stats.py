@@ -215,3 +215,71 @@ def bootstrap_kappa(a: list, b: list, categories: list, weighted: bool, replicat
     low, high = np.quantile(values, [alpha / 2, 1 - alpha / 2])
     result.update(ci_low=float(low), ci_high=float(high))
     return result
+
+
+# --- Gwet AC1 (2026-12-02, danışman önerisi; kappanın yanında ek ölçü) ----------------------------
+
+
+def gwet_ac1(a: list, b: list, categories: list) -> float | None:
+    """İki değerlendiricinin ağırlıksız Gwet AC1 katsayısı (Gwet, 2008).
+
+    pa = gözlenen uyum (aynı kategori oranı)
+    π_k = (A'nın k oranı + B'nin k oranı) / 2
+    pe = Σ π_k (1 - π_k) / (q - 1); q = len(categories), yani ölçütün olası kategori sayısı
+         (yalnızca gözlenen kategoriler değil)
+    AC1 = (pa - pe) / (1 - pe)
+
+    Kategoriler dengesiz dağıldığında (ör. hemen hep "hayır") kappanın beklenen uyumu
+    yükselir ve kappa ham uyuma göre çok düşük çıkabilir; AC1'in beklenen uyumu bu durumda
+    küçük kalır. pe en çok 1/q olduğundan (q >= 2) payda sıfır olmaz.
+    n = 0 ya da q < 2 ise None.
+    """
+    n = len(a)
+    if n != len(b):
+        raise ValueError("Etiket listeleri aynı uzunlukta olmalı.")
+    q = len(categories)
+    if n == 0 or q < 2:
+        return None
+    pa = sum(x == y for x, y in zip(a, b)) / n
+    pe = sum(((a.count(c) + b.count(c)) / (2 * n)) * (1 - (a.count(c) + b.count(c)) / (2 * n)) for c in categories) / (q - 1)
+    return (pa - pe) / (1 - pe)
+
+
+def sample_ac1s(a: list, b: list, categories: list, picks) -> list[float]:
+    """Her satırı bir örneklemin çift sırası olan `picks` (tekrar × n) için AC1 değerleri (gwet_ac1 ile aynı formül)."""
+    picks = np.asarray(picks, dtype=int)
+    if picks.size == 0:
+        return []
+    replicates, n = picks.shape
+    q = len(categories)
+    index = {c: i for i, c in enumerate(categories)}
+    first = np.array([index[x] for x in a])[picks]
+    second = np.array([index[y] for y in b])[picks]
+    pa = (first == second).mean(axis=1)
+    counts = np.zeros((replicates, q))
+    rows = np.arange(replicates)[:, None]
+    np.add.at(counts, (rows, first), 1)
+    np.add.at(counts, (rows, second), 1)
+    pi = counts / (2 * n)
+    pe = (pi * (1 - pi)).sum(axis=1) / (q - 1)
+    return ((pa - pe) / (1 - pe)).tolist()
+
+
+def bootstrap_ac1(a: list, b: list, categories: list, replicates: int, rng, alpha: float = DEFAULT_ALPHA) -> dict:
+    """AC1 için yüzdelik bootstrap güven aralığı; çekim bootstrap_kappa ile aynı.
+
+    Etiket çiftleri yerine koyarak çekilir (tekrar başına n kez rng.randrange(n), tekrarlar
+    sırayla); aralık alfa/2 ve 1 - alfa/2 yüzdelikleridir. AC1 q >= 2 iken her örneklemde
+    tanımlıdır, atlanan örneklem olmaz. n = 0 ya da q < 2 ise aralık None.
+    """
+    n = len(a)
+    if n != len(b):
+        raise ValueError("Etiket listeleri aynı uzunlukta olmalı.")
+    result = {"replicates": replicates, "ci_low": None, "ci_high": None, "note": None}
+    if n == 0 or len(categories) < 2:
+        result["note"] = "veri yok" if n == 0 else "kategori sayısı 2'den az"
+        return result
+    picks = np.array([[rng.randrange(n) for _ in range(n)] for _ in range(replicates)], dtype=int).reshape(replicates, n)
+    low, high = np.quantile(np.asarray(sample_ac1s(a, b, categories, picks), float), [alpha / 2, 1 - alpha / 2])
+    result.update(ci_low=float(low), ci_high=float(high))
+    return result

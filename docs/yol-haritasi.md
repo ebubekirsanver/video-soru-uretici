@@ -113,14 +113,14 @@ Danışmanın Hafta-1 geri bildiriminden sonra literatür değerlendirmesi yenid
 | Dönem | İş |
 |---|---|
 | Güz 7–8 | Video seçimi ve veri seti tablosu |
-| Güz 9–10 (19 Kasım–6 Aralık) | Tam transkript koşulu ve RAG hattı (bölütleme, gömme, erişim) → prototip sürüm 1. Hafta-4 eki (danışman). Tamamlandı: video seçimi (17 Kasım), beyan ve paragraf ile alt küme kuralı (18 Kasım), danışman onayı (25 Kasım). Kalanlar: ölçme ve değerlendirme uzmanının belirlenmesi, puanlama takvimi |
+| Güz 9–10 (19 Kasım–6 Aralık) | Tam transkript koşulu ve RAG hattı (bölütleme, gömme, erişim) → prototip sürüm 1. Hafta-4 eki (danışman). Tamamlandı: video seçimi (17 Kasım), beyan ve paragraf ile alt küme kuralı (18 Kasım), danışman onayı (25 Kasım), üçüncü puanlayıcının belirlenmesi (Gürkan Kolaylı, 2 Aralık). Kalanlar: puanlama takvimi |
 | Güz 11–12 | Bloom yönlendirmeli istem, çeldirici adımı, tekrar eleme; pilot videolarda üretim |
 | Güz 13–14 | Değerlendirme yönergesi, iki değerlendiriciyle pilot etiketleme ve kappa |
-| Güz 11–14 | Hafta-4 eki (danışman): ölçme ve değerlendirme uzmanıyla yönergenin kısa bir okuması; en çok ayrışılan ölçütün kaydı |
-| Deneme etiketlemesi (Aralık 2026) | Açılış 1–3 Aralık; bağımsız puanlama 3–10 Aralık; uyum hesabı 11–12 Aralık; tartışma 13–16 Aralık; yönerge 2. sürüm 17–25 Aralık |
+| Güz 11–14 | Hafta-4 eki (danışman): üçüncü puanlayıcıyla yönergenin kısa bir okuması; en çok ayrışılan ölçütün kaydı |
+| Deneme etiketlemesi (Aralık 2026) | Açılış görüşmesi ve dosyalar 30 Kasım'da WhatsApp üzerinden; iki değerlendirici 1–2 Aralık'ta puanladı ve dosyalarını teslim etti; tartışma 13–16 Aralık; yönerge 2. sürüm 17–25 Aralık |
 | Bahar 1–2 | Düzeltmeler ve öğretmen onay ekranı → prototip sürüm 2 |
 | Bahar 3–4 | 144 soru üretimi |
-| Bahar 5–6 | Kör uzman değerlendirmesi. Hafta-4 eki (danışman): alt kümede ölçme ve değerlendirme uzmanı puanlaması; alt küme kappası için bootstrap güven aralığı |
+| Bahar 5–6 | Kör uzman değerlendirmesi. Hafta-4 eki (danışman): alt kümede üçüncü puanlayıcı puanlaması; alt küme kappası için bootstrap güven aralığı |
 | Bahar 7–8 | Öğrenci değerlendirmesi (SUS) |
 | Bahar 9–10 | Analizler |
 | Bahar 11–14 | Rapor ve sunum |
@@ -174,6 +174,13 @@ Danışmanın Hafta-1 geri bildiriminden sonra literatür değerlendirmesi yenid
   - Betik `backend/experiment/ana_deney.py`: kuru çalıştırma varsayılan; `--calistir` ile, dondurma denetimi ve diğer denetimler geçerse gerçek üretim.
   - Backend'de tek bir konunun geçersiz model yanıtı artık yalnızca o konuyu "invalid" yapıyor.
   - **Gerçek çalıştırma Bahar 3–4. haftalarda yapılacak.**
+- **Hafta-6 geri bildirimi (2026-12-02):**
+  - **Üçüncü puanlayıcı:** danışman alt kümenin eğitimde ölçme ve değerlendirme alanından bir uzmana puanlatılmasını önermişti; bu alandan bir uzmanla iletişime geçilmedi. Alt kümeyi bölümden Arş. Gör. Dr. Gürkan Kolaylı (Yönetim Bilişim Sistemleri; sayısal yöntemler, veri madenciliği, büyük veri) puanlayacak. Puanlamayı kabul etti, projeyle bağlantısı yok ve bu projenin değerlendirilmesinde yer almıyor. Karar tarihiyle kuralın "Değişiklikler" bölümüne yazıldı; kural metnindeki "alan öğretmeni" adı "üçüncü puanlayıcı" oldu (içerik değişmedi).
+  - **Sınırlılık:** puanlayıcının alanı eğitimde ölçme ve değerlendirme olmadığından karşılaştırma uzman doğrulaması olarak değil, projeden bağımsız üçüncü bir puanlayıcıyla tutarlılık olarak yorumlanacak. Bloom düzeyi ve yazım hatalarında yüksek uyum etiketlerin doğruluğunu değil, yönergenin projeyi bilmeyen biri tarafından da aynı biçimde uygulanabildiğini gösterir. Alan farkı sınırlılık olarak raporlanır.
+  - **Gwet AC1:** kategoriler dengesiz dağıldığında kappa yanıltıcı olabileceği için uyum raporu, deneme raporu ve üçüncü puanlayıcı uyumuna kappanın yanında ek ölçü olarak Gwet (2008) AC1 ve bootstrap güven aralığı eklendi (B = 2000, tohum 20261202). Kappa birincil ölçü olarak kaldı; var olan hesaplar değişmedi. Henüz gerçek etiket yok.
+  - **Deneme etiketlemesi tarihleri:** dosyalar ve yönerge 30 Kasım 2026'da değerlendiricilere iletildi; teslim en geç 10 Aralık; tartışma toplantısı 13–16 Aralık (`docs/bulgular/degerlendirme-denemesi-2/README.md`).
+  - **Yönergenin puanlayıcı gözüyle okunması:** proje öğrencisi yönergeyi puanlayıcı gözüyle okuyacak ve deneme raporunda kendi yorumunu yazacak.
+  - **Bahar'da üretimden önce:** kuru çalıştırma yapılacak (`experiment/ana_deney.py`, `--calistir` olmadan) ve ana deney protokolünde değişiklik olmadığı gösterilecek.
 - **İstem (2026-11-04):** Pilot 2'den sonra ana deney istemi `questions-v3` olarak donduruldu (git etiketi `istem-v3-ana-deney`); `questions-v4` kullanılmayacak. Gerekçe: docs/bulgular/pilot-2/pilot-2.md, "Karar".
 
 ### İkincil deneyler

@@ -9,6 +9,7 @@ ve hedef düzey bilgisi taşımaz: toplantı da kör yapılır.
 """
 
 import argparse
+import random
 from pathlib import Path
 
 from openpyxl import Workbook, load_workbook
@@ -37,7 +38,7 @@ from evaluation.common import (
     write_json,
 )
 from evaluation.labels import Label, read_labels
-from evaluation.stats import kappa
+from evaluation.stats import bootstrap_ac1, gwet_ac1, kappa
 
 METHOD_NOTE = ("Güven aralığı: Fleiss, Cohen ve Everitt (1969) büyük örneklem varyansı, κ ± z·SE, [-1; 1] içine kırpılır. "
                "Doğrusal ağırlık: 1 - |i-j| / (k-1). Bir alanı eksik ya da geçersiz olan soru o alanın hesabına girmez.")
@@ -52,6 +53,17 @@ KAPPAS = [
     # 2026-11-25: "anahtar yanlış" kuralı (yönerge, Bölüm 4); yalnızca eklendi, önceki satırlar aynı
     ("Anahtar yanlış (A)", "key_wrong", [True, False], False),
 ]
+# 2026-12-02 (danışman önerisi): Gwet (2008) AC1, kappanın yanında ek ölçü. Kappa birincildir;
+# var olan hesaplar değişmez, AC1 yalnızca ek sütun olarak gelir. Bootstrap için ayrı üreteç.
+AC1_SEED = 20261202
+AC1_REPLICATES = 2000
+AC1_NOTE = ("AC1: Gwet (2008) katsayısı, ek ölçü (kappa birincildir). Kategoriler dengesiz dağıldığında kappanın beklenen "
+            "uyumu yükselir ve kappa ham uyuma göre çok düşük çıkabilir; AC1 bundan daha az etkilenir. Beklenen uyumdaki "
+            "kategori sayısı ölçütün olası kategorileridir (gözlenmeyenler dahil). AC1 ağırlıksızdır ve ölçüt başına bir "
+            "kez, ağırlıksız kappa satırında verilir (ağırlıksız satırı olmayan ölçütte ağırlıklı satırda; değer yine "
+            "ağırlıksız); öbür satırlarda \"—\".")
+AC1_BOOTSTRAP_NOTE = ("AC1 güven aralığı yüzdelik bootstrap ile: soru çiftleri yerine koyarak, B = {replicates}, "
+                      "tohum {seed}; sınırlar alfa/2 ve 1 - alfa/2 yüzdelikleri.")
 # Anlaşmazlık listesindeki alanlar; kabul edilebilirlik hata sayısından türer
 DISAGREEMENT_FIELDS = [
     (COL_BLOOM, "bloom"),
@@ -73,6 +85,47 @@ def compute_kappas(a: dict[str, Label], b: dict[str, Label], ids: list[str], alp
         result = kappa([x for x, _ in used], [y for _, y in used], categories, weighted, alpha)
         results.append({"name": name, "field": field, "weighted": weighted, "excluded": len(ids) - len(used), **result})
     return results
+
+
+def _categories(field: str) -> list:
+    return next(c for _, f, c, _ in KAPPAS if f == field)
+
+
+def ac1_rows(rows: list[dict], a: dict[str, Label], b: dict[str, Label], ids: list[str], replicates: int = AC1_REPLICATES,
+             alpha: float = DEFAULT_ALPHA, seed: int = AC1_SEED) -> list[dict | None]:
+    """`rows`taki her satır ("field", "weighted") için AC1 ya da None (satır sırasıyla).
+
+    AC1 ölçüt başına bir kez verilir: ağırlıksız satırda; ölçütün ağırlıksız satırı yoksa ilk
+    satırında. Kategoriler agreement.KAPPAS'tan. Tek üreteç random.Random(seed), AC1 taşıyan
+    satırlar sırayla; replicates 0 ise bootstrap yapılmaz ("bootstrap" None).
+    """
+    plain_fields = {r["field"] for r in rows if not r["weighted"]}
+    rng = random.Random(seed)
+    seen, out = set(), []
+    for row in rows:
+        field = row["field"]
+        if field in seen or (row["weighted"] and field in plain_fields):
+            out.append(None)
+            continue
+        seen.add(field)
+        pairs = [(getattr(a[i], field), getattr(b[i], field)) for i in ids if i in a and i in b]
+        used = [(x, y) for x, y in pairs if x is not None and y is not None]
+        xs, ys, categories = [x for x, _ in used], [y for _, y in used], _categories(field)
+        boot = {**bootstrap_ac1(xs, ys, categories, replicates, rng, alpha), "seed": seed} if replicates > 0 else None
+        out.append({"n": len(used), "ac1": gwet_ac1(xs, ys, categories), "bootstrap": boot})
+    return out
+
+
+def ac1_cells(item: dict | None, with_interval: bool = True) -> list[str]:
+    """Rapor hücreleri: AC1 ve (istenirse) bootstrap aralığı; AC1 taşımayan satırda "—"."""
+    if item is None:
+        return ["—", "—"] if with_interval else ["—"]
+    cells = [num(item["ac1"])]
+    if with_interval:
+        boot = item["bootstrap"]
+        cells.append(interval(boot["ci_low"], boot["ci_high"]) if boot and boot["ci_low"] is not None
+                     else (boot or {}).get("note") or "—")
+    return cells
 
 
 def _show(value) -> str:
@@ -143,11 +196,17 @@ def write_joint_template(path: Path, source: Path) -> None:
 
 def render_report(kappas: list[dict], problems: list[dict], rows: list[dict], alpha: float) -> str:
     level = round((1 - alpha) * 100)
+    with_ac1 = any("ac1" in k for k in kappas)  # 2026-12-02: AC1 sütunları en sonda; önceki sütunlar aynı
     lines = ["# Değerlendiriciler arası uyum", "", "Tartışmadan önceki etiketlerle hesaplandı.", ""]
-    lines += table(["Alan", "n", "Çıkarılan", "Oransal uyum", "Kappa", "SE", f"%{level} GA", "Not"],
+    lines += table(["Alan", "n", "Çıkarılan", "Oransal uyum", "Kappa", "SE", f"%{level} GA", "Not",
+                    *(["AC1", f"AC1 %{level} GA (bootstrap)"] if with_ac1 else [])],
                    [[k["name"], k["n"], k["excluded"], num(k["agreement"]), num(k["kappa"]), num(k["se"]),
-                     interval(k["ci_low"], k["ci_high"]), k["note"] or ""] for k in kappas])
-    lines += ["", METHOD_NOTE, "", f"Anlaşmazlık satırı: {len(rows)}.", "", "## Eksik ya da geçersiz hücreler", ""]
+                     interval(k["ci_low"], k["ci_high"]), k["note"] or "", *(ac1_cells(k.get("ac1")) if with_ac1 else [])]
+                    for k in kappas])
+    lines += ["", METHOD_NOTE]
+    if with_ac1:
+        lines += ["", AC1_NOTE + " " + AC1_BOOTSTRAP_NOTE.format(replicates=AC1_REPLICATES, seed=AC1_SEED)]
+    lines += ["", f"Anlaşmazlık satırı: {len(rows)}.", "", "## Eksik ya da geçersiz hücreler", ""]
     if problems:
         lines += table(["Dosya", "Kimlik", "Sütun", "Değer", "Sorun"],
                        [[p["file"], p["id"], p["column"], p["value"], p["reason"]] for p in problems])
@@ -162,11 +221,12 @@ def run(a_path: Path, b_path: Path, key_path: Path, out_dir: Path, alpha: float 
     b, problems_b = read_labels(b_path, ids)
     problems = [p.as_dict() for p in problems_a + problems_b]
     kappas = compute_kappas(a, b, ids, alpha)
+    kappas = [{**k, "ac1": item} for k, item in zip(kappas, ac1_rows(kappas, a, b, ids, alpha=alpha))]
     rows = disagreements(a, b, ids)
 
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    result = {"alpha": alpha, "method": METHOD_NOTE, "kappas": kappas, "problems": problems, "disagreements": rows}
+    result = {"alpha": alpha, "method": METHOD_NOTE, "ac1_method": AC1_NOTE, "kappas": kappas, "problems": problems, "disagreements": rows}
     write_json(out_dir / "uyum.json", result)
     (out_dir / "uyum-raporu.md").write_text(render_report(kappas, problems, rows, alpha), encoding="utf-8")
     write_disagreements(out_dir / "anlasmazliklar.xlsx", rows, a_path)

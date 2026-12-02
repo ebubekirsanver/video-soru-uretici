@@ -856,3 +856,20 @@ def test_missing_guide_stops_without_files(workspace, capsys):
     assert export_module.main(args) == 1
     assert "Yönerge dosyası bulunamadı" in capsys.readouterr().out
     assert not (workspace / "o").exists() and not (workspace / "k").exists()
+
+
+def test_agreement_report_has_ac1_columns(workspace):
+    """2026-12-02: uyum raporunda AC1 sütunları en sonda; kappa satırları compute_kappas ile aynı."""
+    a, b, key_path = do_export(workspace)
+    filled_a = fill(a, workspace / "A.xlsx", perfect)
+    filled_b = fill(b, workspace / "B.xlsx", perfect)
+    result = agreement.run(filled_a, filled_b, key_path, workspace / "uyum")
+    report = (workspace / "uyum" / "uyum-raporu.md").read_text(encoding="utf-8")
+    assert "| Alan | n | Çıkarılan | Oransal uyum | Kappa | SE | %95 GA | Not | AC1 | AC1 %95 GA (bootstrap) |" in report
+    assert "tohum 20261202" in report
+    data = json.loads((workspace / "uyum" / "uyum.json").read_text(encoding="utf-8"))
+    by_name = {k["name"]: k for k in data["kappas"]}
+    assert by_name["Bloom düzeyi"]["ac1"]["ac1"] == pytest.approx(1.0)  # tam uyum
+    assert by_name["Bloom düzeyi (doğrusal ağırlıklı)"]["ac1"] is None
+    assert [{k: v for k, v in r.items() if k != "ac1"} for r in result["kappas"]] == [
+        {k: v for k, v in r.items() if k != "ac1"} for r in data["kappas"]]

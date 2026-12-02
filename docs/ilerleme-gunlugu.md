@@ -1173,3 +1173,27 @@ RAG koşulunun (AS1) altyapısı kuruldu. API, istemler, soru üretimi ve fronte
   - Teknik hata ayrımı API'nin hata metnine dayanıyor; OpenAI kütüphanesinin metinleri değişirse liste güncellenmeli.
   - Gizli bilgi uyarıları (ör. Python sorusunda `token =`) üretimi durdurmaz; sonuç dosyaları depoya kopyalanmadan önce CLAUDE.md kural 5'e göre ayrıca taranmalı.
   - Ana deney export'u `TRANSCRIPT_LANGUAGES=tr` ile yapılmalı.
+
+## Hafta-6 geri bildirimi: üçüncü puanlayıcı, ad güncellemesi, deneme tarihleri, Gwet AC1 (2026-12-02)
+
+- **Ne yapıldı:**
+  - **Alt küme kuralı** (`docs/alt-kume-secim-kurali.md`): başlık ve metindeki "alan öğretmeni" ifadeleri "üçüncü puanlayıcı" oldu. Girdi, denge, seçim yöntemi, tohum, eksik soru, kayıt ve analiz aynı. "Değişiklikler"e iki madde eklendi (kullanıcının metniyle): puanlayıcı kararı (bölümden Arş. Gör. Dr. Gürkan Kolaylı; karşılaştırma uzman doğrulaması değil, bağımsız puanlayıcıyla tutarlılık olarak yorumlanacak) ve ad güncellemesi ile AC1.
+  - **Deneme README'si** (`docs/bulgular/degerlendirme-denemesi-2/README.md`): etiketleme dönemi gerçeğe göre yazıldı (dosyalar 30 Kasım'da WhatsApp üzerinden ayrı ayrı iletildi, teslim en geç 10 Aralık, tartışma 13–16 Aralık). 69 sorunun nedeni eklendi: 72 konunun 3'ünde soru üretilemedi. Pilot-2 dosyalarından doğrulandı: matematik full ve rag ile tarih rag'de birer boş yanıt.
+  - **Gwet AC1:**
+    - `stats.py`: `gwet_ac1` (Gwet, 2008; q = ölçütün olası kategori sayısı), vektörel `sample_ac1s` ve `bootstrap_ac1` (yüzdelik, çiftler yerine koyarak). Var olan fonksiyonlar değişmedi.
+    - `agreement.py`: `ac1_rows` ve `ac1_cells`. Uyum raporunun kappa tablosunun sonuna "AC1" ve "AC1 %95 GA (bootstrap)" sütunları eklendi (B = 2000, tohum 20261202); `uyum.json`'da satır başına `ac1`.
+    - `validity.py`: üçüncü puanlayıcı uyum tablosunun sonuna aynı iki sütun. AC1 bootstrap'i ayrı üreteçle (20261202); kappa bootstrap'inin 20261125 üreteci değişmedi. `--bootstrap 0` iken yalnızca AC1 sütunu.
+    - `trial_report.py`: ölçüt tablosunun sonuna aynı iki sütun. Sıralama tablosuna AC1 sütunu ve "En çok ayrışılan ölçüt" bölümüne istenen cümle eklendi.
+    - AC1 ağırlıksız, ölçüt başına bir kez: ağırlıksız kappa satırında; ağırlıksız satırı olmayan ölçütte (uyum raporunda cevaplanabilirlik) ağırlıklı satırında. Öbür satırlarda "—".
+  - **Ad:** `validity.py` raporu ve yardım metinlerinde "ölçme ve değerlendirme uzmanı / uzman" yerine "üçüncü puanlayıcı" (rapor başlığı "Üçüncü puanlayıcıyla uyum"). Dosya adları, seçenekler (`--ogretmen`, `--ogretmen-dosyasi`), `subset.py` ve `.gitignore` aynı.
+  - **Belgeler:** `backend/evaluation/README.md` ("Üçüncü puanlayıcı alt kümesi" başlığı, ad notu, Gwet AC1 maddesi), yol haritası ("Hafta-6 geri bildirimi" maddesi; iş-zaman tablosunda "üçüncü puanlayıcı"), CLAUDE.md.
+  - **Kullanıcı kararıyla ek düzeltmeler:** kuralın "Amaç" bölümündeki "(ya da eğitim bilimleri alanından bir araştırma görevlisi)" parantezi kaldırıldı ve bu, "ad güncellemesi ve AC1" maddesinde belirtildi. Yol haritasının iş-zaman tablosunda deneme etiketlemesi satırı gerçek takvime göre yazıldı (dosyalar 30 Kasım, puanlama ve teslim 1–2 Aralık); Güz 9–10 satırında üçüncü puanlayıcının belirlenmesi tamamlandı olarak işaretlendi.
+- **Nasıl doğrulandı:**
+  - AC1 testleri: elle adım adım hesaplanan örnek (8/13); gözlenmeyen kategorinin q'ya girmesi (14/19); tam uyumda 1; 19/20 "hayır" örneğinde kappa 0, AC1 yaklaşık 0,95; boş girdi ve q < 2'de None; aynı tohumla aynı bootstrap aralığı ve aralığın nokta kestirimini içermesi; vektörel hesabın tek tek hesapla aynı olması.
+  - Rapor testleri: agreement, validity ve trial_report raporlarında AC1 sütunları var.
+  - Değişmeyen değerler: kappa, SE, aralıklar, ağırlıklı kappa, ham uyum ve validity'nin kappa bootstrap aralıkları değişiklikten önce alınan değerlerle karşılaştırıldı; aynı.
+  - Alt küme seçim testleri değiştirilmeden geçti. Yalnızca validity rapor başlığını denetleyen bir satır yeni başlığa göre güncellendi.
+  - `pytest`: 725 test geçti.
+- **Bilinen sınırlar:**
+  - Gerçek etiketle çalıştırılmadı.
+  - Ağırlıklı AC2 yok; sıralı ölçütlerde AC1 kısmi uyumu saymaz.

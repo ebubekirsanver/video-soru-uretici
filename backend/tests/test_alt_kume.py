@@ -566,7 +566,8 @@ def test_validity_report_has_both_intervals(validity_files):
     report = (tmp_path / "rapor" / "alan-ogretmeni-uyumu.md").read_text(encoding="utf-8")
     assert "Büyük örneklem %95 GA" in report and "Bootstrap %95 GA (B = 2000, tohum 20261125)" in report
     assert validity.BOOTSTRAP_NOTE in report
-    assert report.startswith("# Ölçme ve değerlendirme uzmanıyla uyum") and "Alan öğretmeni" not in report
+    assert report.startswith("# Üçüncü puanlayıcıyla uyum") and "Alan öğretmeni" not in report
+    assert "uzman" not in report.lower()  # 2026-12-02: puanlayıcı "üçüncü puanlayıcı"
     for row in result["kappas"]:  # ağırlıksız ve ağırlıklı her kappada
         boot = row["bootstrap"]
         assert boot["replicates"] == 2000 and boot["seed"] == 20261125
@@ -632,3 +633,54 @@ def test_validity_has_key_wrong_row_from_agreement(validity_files):
     assert result["kappas"][-1]["name"] == "Anahtar yanlış (A)" and result["kappas"][-1]["n"] == 4
     assert result["distributions"][-1]["field"] == "key_wrong"
     assert "Anahtar yanlış (A)" in (tmp_path / "rapor" / "alan-ogretmeni-uyumu.md").read_text(encoding="utf-8")
+
+
+# --- Gwet AC1 (2026-12-02) ---------------------------------------------------------------------
+
+# Değişiklikten önceki kodla alınan değerler: (ham uyum, kappa, alt, üst, bootstrap alt, bootstrap üst, atlanan)
+OLD_VALIDITY = [
+    ("Bloom düzeyi", 0.75, 0.6363636364, 0.0541344429, 1.0, 0.0, 1.0, 27),
+    ("Bloom düzeyi (doğrusal ağırlıklı)", 0.75, 0.7142857143, 0.2162988812, 1.0, 0.0, 1.0, 22),
+    ("Kabul edilebilirlik (0-1 hata)", 0.75, 0.5, -0.2349864942, 1.0, None, None, 142),
+    ("Kaynağa dayalılık", 0.75, 0.5, -0.2349864942, 1.0, None, None, 136),
+    ("Cevaplanabilirlik", 0.75, 0.6666666667, 0.1617789373, 1.0, 0.0, 1.0, 21),
+    ("Cevaplanabilirlik (doğrusal ağırlıklı)", 0.75, 0.7777777778, 0.4468876002, 1.0, 0.0, 1.0, 29),
+    ("Tanıma hatası kaynaklı", 0.6666666667, 0.0, 0.0, 0.0, None, None, 566),
+    ("Anahtar yanlış (A)", 1.0, None, None, None, None, None, 2000),
+]
+
+
+def _same(actual, expected):
+    return (actual is None and expected is None) or actual == pytest.approx(expected, abs=1e-9)
+
+
+def test_validity_ac1_columns_and_old_values_unchanged(validity_files):
+    from evaluation.stats import gwet_ac1
+
+    tmp_path, key_path, alt, teacher, joint = validity_files
+    result = validity.run(teacher, joint, alt, key_path, tmp_path / "rapor")
+    for row, (name, raw, k, lo, hi, blo, bhi, skipped) in zip(result["kappas"], OLD_VALIDITY, strict=True):
+        assert row["name"] == name and _same(row["raw"]["rate"], raw)
+        assert all(_same(row[f], v) for f, v in (("kappa", k), ("ci_low", lo), ("ci_high", hi)))
+        boot = row["bootstrap"]  # kappa bootstrap aralığı: tohum 20261125, değişmedi
+        assert boot["seed"] == 20261125 and _same(boot["ci_low"], blo) and _same(boot["ci_high"], bhi)
+        assert boot["skipped"] == skipped
+    rows = {r["name"]: r for r in result["kappas"]}
+    assert rows["Bloom düzeyi (doğrusal ağırlıklı)"]["ac1"] is None
+    assert rows["Cevaplanabilirlik (doğrusal ağırlıklı)"]["ac1"] is None
+    bloom = rows["Bloom düzeyi"]["ac1"]
+    assert bloom["ac1"] == pytest.approx(gwet_ac1(column(TEACHER, 0), column(JOINT, 0), BLOOM_LEVELS))
+    assert bloom["bootstrap"]["seed"] == 20261202 and bloom["bootstrap"]["replicates"] == 2000
+    assert bloom["bootstrap"]["ci_low"] <= bloom["ac1"] <= bloom["bootstrap"]["ci_high"]
+    assert rows["Anahtar yanlış (A)"]["ac1"]["ac1"] == pytest.approx(1.0)  # kappa tanımsız, AC1 1
+    report = (tmp_path / "rapor" / "alan-ogretmeni-uyumu.md").read_text(encoding="utf-8")
+    assert "| Not | AC1 | AC1 %95 GA (bootstrap) |" in report and "Gwet (2008)" in report
+    assert "| Kategori | Üçüncü puanlayıcı | Ortak etiket |" in report
+
+
+def test_validity_ac1_without_bootstrap(validity_files):
+    tmp_path, key_path, alt, teacher, joint = validity_files
+    result = validity.run(teacher, joint, alt, key_path, tmp_path / "sifir", bootstrap=0)
+    report = (tmp_path / "sifir" / "alan-ogretmeni-uyumu.md").read_text(encoding="utf-8")
+    assert "| Not | AC1 |" in report and "ootstrap" not in report
+    assert all(r["ac1"] is None or r["ac1"]["bootstrap"] is None for r in result["kappas"])

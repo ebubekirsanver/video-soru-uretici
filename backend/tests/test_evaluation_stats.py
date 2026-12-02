@@ -1,6 +1,7 @@
 """Değerlendirme istatistikleri: elle hesaplanmış örnekler ve bağımsız kütüphanelerle karşılaştırma."""
 
 import math
+import random
 
 import numpy as np
 import pytest
@@ -9,7 +10,17 @@ from statsmodels.stats.inter_rater import cohens_kappa
 from statsmodels.stats.contingency_tables import mcnemar
 from statsmodels.stats.proportion import proportion_confint
 
-from evaluation.stats import kappa, mcnemar_exact, paired_difference, wilcoxon_signed_rank, wilson
+from evaluation.common import BLOOM_LEVELS
+from evaluation.stats import (
+    bootstrap_ac1,
+    gwet_ac1,
+    kappa,
+    mcnemar_exact,
+    paired_difference,
+    sample_ac1s,
+    wilcoxon_signed_rank,
+    wilson,
+)
 
 
 def labels_from(table, categories):
@@ -221,3 +232,66 @@ def test_wilcoxon_all_zero_and_empty():
     assert result["p_value"] is None and result["r"] is None and result["zero_differences"] == 3
     assert "bütün farklar sıfır" in result["note"]
     assert wilcoxon_signed_rank([])["note"] == "veri yok"
+
+
+# --- Gwet AC1 (2026-12-02) ---------------------------------------------------------------------
+
+E, HY = "evet", "hayır"
+# A: 6 evet, 4 hayır; B: 6 evet, 4 hayır; 8 soruda aynı (5 evet-evet, 3 hayır-hayır), 2 soruda farklı
+AC1_A = [E, E, E, E, E, E, HY, HY, HY, HY]
+AC1_B = [E, E, E, E, E, HY, HY, HY, E, HY]
+
+
+def test_gwet_ac1_hand_example():
+    # pa = 8 / 10 = 0,8
+    # π_evet = (6/10 + 6/10) / 2 = 0,6 ; π_hayır = (4/10 + 4/10) / 2 = 0,4
+    # pe = [0,6 · 0,4 + 0,4 · 0,6] / (q - 1) = 0,48 / 1 = 0,48
+    # AC1 = (0,8 - 0,48) / (1 - 0,48) = 0,32 / 0,52 = 8/13
+    assert gwet_ac1(AC1_A, AC1_B, [E, HY]) == pytest.approx(8 / 13)
+
+
+def test_gwet_ac1_counts_unobserved_category():
+    # Aynı veri, üçüncü kategori hiç kullanılmadı: π_3 = 0, q = 3
+    # pe = 0,48 / (3 - 1) = 0,24 ; AC1 = (0,8 - 0,24) / (1 - 0,24) = 0,56 / 0,76 = 14/19
+    assert gwet_ac1(AC1_A, AC1_B, [E, HY, "bilmiyorum"]) == pytest.approx(14 / 19)
+
+
+def test_gwet_ac1_perfect_agreement_is_one():
+    assert gwet_ac1(AC1_A, AC1_A, [E, HY]) == pytest.approx(1.0)
+    assert gwet_ac1([HY] * 5, [HY] * 5, [E, HY]) == pytest.approx(1.0)  # tek kategori: kappa tanımsız, AC1 1
+    assert gwet_ac1([1, 2, 3, 4, 5], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5]) == pytest.approx(1.0)
+
+
+def test_gwet_ac1_high_where_kappa_low_with_imbalance():
+    a = [HY] * 19 + [E]  # 19/20 "hayır"
+    b = [HY] * 20
+    k = kappa(a, b, [E, HY])
+    assert k["agreement"] == pytest.approx(0.95) and k["kappa"] == pytest.approx(0.0)
+    # π_hayır = (19/20 + 20/20) / 2 = 0,975 ; pe = 2 · 0,975 · 0,025 = 0,04875
+    ac1 = gwet_ac1(a, b, [E, HY])
+    assert ac1 == pytest.approx((0.95 - 0.04875) / (1 - 0.04875))
+    assert ac1 > 0.9 and ac1 - k["kappa"] > 0.9
+
+
+def test_gwet_ac1_none_cases():
+    assert gwet_ac1([], [], [E, HY]) is None
+    assert gwet_ac1([E, E], [E, E], [E]) is None
+    assert gwet_ac1([], [], []) is None
+    with pytest.raises(ValueError):
+        gwet_ac1([E], [], [E, HY])
+
+
+def test_bootstrap_ac1_same_seed_and_contains_point():
+    a = (BLOOM_LEVELS * 5)[:30]
+    b = a[:20] + [BLOOM_LEVELS[(BLOOM_LEVELS.index(x) + 1) % 6] for x in a[20:]]
+    first = bootstrap_ac1(a, b, BLOOM_LEVELS, 2000, random.Random(20261202))
+    second = bootstrap_ac1(a, b, BLOOM_LEVELS, 2000, random.Random(20261202))
+    other = bootstrap_ac1(a, b, BLOOM_LEVELS, 2000, random.Random(7))
+    assert first == second and (first["ci_low"], first["ci_high"]) != (other["ci_low"], other["ci_high"])
+    point = gwet_ac1(a, b, BLOOM_LEVELS)
+    assert first["ci_low"] <= point <= first["ci_high"] and first["replicates"] == 2000
+    # Hızlı (vektörel) hesap, tek tek gwet_ac1 ile aynı
+    picks = [[3, 1, 4, 1, 5, 9, 2, 6, 5, 3] * 3, list(range(30))]
+    assert sample_ac1s(a, b, BLOOM_LEVELS, picks) == pytest.approx(
+        [gwet_ac1([a[i] for i in p], [b[i] for i in p], BLOOM_LEVELS) for p in picks])
+    assert bootstrap_ac1([], [], [E, HY], 10, random.Random(1))["ci_low"] is None

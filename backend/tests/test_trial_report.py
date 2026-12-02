@@ -5,6 +5,7 @@ import json
 import pytest
 from openpyxl import Workbook, load_workbook
 
+from evaluation import agreement
 from evaluation import trial_report as tr
 from evaluation.common import (
     BLOOM_LEVELS,
@@ -22,7 +23,8 @@ from evaluation.common import (
     SHEET_QUESTIONS,
     InsideRepoError,
 )
-from evaluation.stats import kappa
+from evaluation.labels import read_labels
+from evaluation.stats import gwet_ac1, kappa
 
 IDS = [f"S{i:02d}" for i in range(1, 9)]
 H, AN, UY, CO, DE, YA = BLOOM_LEVELS
@@ -245,3 +247,79 @@ def test_flaw_names_missing_section(tmp_path):
     guide.write_text("# Yönerge\n\n## 4. Soru yazım hataları\n\n| 1 | Tek | x |\n\n## 5. Diğer\n", encoding="utf-8")
     with pytest.raises(tr.TrialReportError, match="Bölüm 4"):
         tr.flaw_names(guide)
+
+
+# --- Gwet AC1 (2026-12-02) ---------------------------------------------------------------------
+
+# Değişiklikten önceki kodla alınan değerler (kappa, aralık, ham uyum); AC1 eklenince aynı kalmalı
+OLD_TRIAL = {  # alan: (ham uyum, kappa, alt, üst, ağırlıklı kappa, alt, üst)
+    "bloom": (0.5, 0.3846153846, -0.0505583887, 0.819789158, 0.7288135593, 0.4736697258, 0.9839573929),
+    "acceptable": (0.625, 0.1428571429, -0.5377183323, 0.823432618, None, None, None),
+    "grounded": (0.75, 0.3333333333, -0.4051734721, 1.0, None, None, None),
+    "answerable": (0.75, 0.3333333333, -0.4051734721, 1.0, 0.3333333333, -0.4051734721, 1.0),
+    "asr_error": (0.875, 0.0, 0.0, 0.0, None, None, None),
+    "key_wrong": (0.75, 0.3333333333, -0.4051734721, 1.0, None, None, None),
+}
+OLD_AGREEMENT = [  # (ad, oransal uyum, kappa, SE, alt, üst)
+    ("Bloom düzeyi", 0.5, 0.3846153846, 0.2220315153, -0.0505583887, 0.819789158),
+    ("Bloom düzeyi (doğrusal ağırlıklı)", 0.5, 0.7288135593, 0.1301778173, 0.4736697258, 0.9839573929),
+    ("Kabul edilebilirlik (0-1 hata)", 0.625, 0.1428571429, 0.3472387659, -0.5377183323, 0.823432618),
+    ("Kaynağa dayalılık", 0.75, 0.3333333333, 0.3767961102, -0.4051734721, 1.0),
+    ("Cevaplanabilirlik (doğrusal ağırlıklı)", 0.75, 0.3333333333, 0.3767961102, -0.4051734721, 1.0),
+    ("Tanıma hatası kaynaklı", 0.875, 0.0, 0.0, 0.0, 0.0),
+    ("Anahtar yanlış (A)", 0.75, 0.3333333333, 0.3767961102, -0.4051734721, 1.0),
+]
+
+
+def _same(actual, expected):
+    return (actual is None and expected is None) or actual == pytest.approx(expected, abs=1e-9)
+
+
+def test_trial_report_ac1_columns_and_old_values_unchanged(files):
+    tmp_path, a, b, key = files
+    result = tr.build(a, b, key)
+    for row in result["criteria"]:
+        raw, k, lo, hi, wk, wlo, whi = OLD_TRIAL[row["field"]]
+        assert _same(row["raw"]["rate"], raw)
+        assert all(_same(row["plain"][f], v) for f, v in (("kappa", k), ("ci_low", lo), ("ci_high", hi)))
+        if wk is None:
+            assert row["weighted"] is None
+        else:
+            assert all(_same(row["weighted"][f], v) for f, v in (("kappa", wk), ("ci_low", wlo), ("ci_high", whi)))
+        boot = row["ac1"]["bootstrap"]
+        assert boot["seed"] == 20261202 and boot["replicates"] == 2000
+        assert boot["ci_low"] <= row["ac1"]["ac1"] <= boot["ci_high"]
+    by_field = {r["field"]: r for r in result["criteria"]}
+    # Tanıma hatası: A 1 "evet", B hep "hayır" -> kappa 0, AC1 yüksek
+    # pa = 7/8 ; π_evet = (1/8 + 0) / 2 = 1/16 ; pe = 2 · (1/16) · (15/16) = 30/256
+    assert by_field["asr_error"]["ac1"]["ac1"] == pytest.approx((7 / 8 - 30 / 256) / (1 - 30 / 256))
+    assert by_field["bloom"]["ac1"]["ac1"] == pytest.approx(gwet_ac1(column(RATER_A, 0), column(RATER_B, 0), BLOOM_LEVELS))
+    # Sıralı ölçütte yalnızca ağırlıksız AC1 (cevaplanabilirlik 1-5)
+    assert by_field["answerable"]["ac1"]["ac1"] == pytest.approx(
+        gwet_ac1(column(RATER_A, 4), column(RATER_B, 4), [1, 2, 3, 4, 5]))
+    assert tr.build(a, b, key)["criteria"] == result["criteria"]  # aynı tohum, aynı aralık
+    report = tr.render(result)
+    assert ("| Ölçüt | n | Ham uyum | %95 GA (Wilson) | Kappa | %95 GA | Ağırlıklı kappa | %95 GA (ağırlıklı) | Not "
+            "| AC1 | AC1 %95 GA (bootstrap) |") in report
+    assert "| Sıra | Ölçüt | n | Ham uyum | Kappa | AC1 |" in report
+    section = report.split("## En çok ayrışılan ölçüt")[1].split("###")[0]
+    assert tr.AC1_SENTENCE in section and "tohum 20261202" in report
+
+
+def test_agreement_old_values_unchanged_and_ac1_rows(files):
+    tmp_path, a, b, key = files
+    la, _ = read_labels(a, IDS)
+    lb, _ = read_labels(b, IDS)
+    kappas = agreement.compute_kappas(la, lb, IDS)
+    for row, (name, agree, k, se, lo, hi) in zip(kappas, OLD_AGREEMENT, strict=True):
+        assert row["name"] == name
+        assert all(_same(row[f], v) for f, v in (("agreement", agree), ("kappa", k), ("se", se), ("ci_low", lo), ("ci_high", hi)))
+    ac1 = agreement.ac1_rows(kappas, la, lb, IDS)
+    # Bloom: ağırlıksız satırda; ağırlıklı Bloom satırında yok. Cevaplanabilirlik: tek (ağırlıklı) satırında, ağırlıksız AC1
+    assert [x is not None for x in ac1] == [True, False, True, True, True, True, True]
+    assert ac1[4]["ac1"] == pytest.approx(gwet_ac1(column(RATER_A, 4), column(RATER_B, 4), [1, 2, 3, 4, 5]))
+    report = agreement.render_report([{**k, "ac1": x} for k, x in zip(kappas, ac1)], [], [], 0.05)
+    assert "| Alan | n | Çıkarılan | Oransal uyum | Kappa | SE | %95 GA | Not | AC1 | AC1 %95 GA (bootstrap) |" in report
+    assert "| — | — |" in report and "Gwet (2008)" in report
+    # AC1 yoksa rapor eskisi gibi
+    assert "AC1" not in agreement.render_report(kappas, [], [], 0.05)

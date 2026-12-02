@@ -1,18 +1,22 @@
-"""Uzman ile iki değerlendiricinin ortak etiketleri arasındaki uyum (docs/alt-kume-secim-kurali.md, Analiz).
+"""Üçüncü puanlayıcı ile iki değerlendiricinin ortak etiketleri arasındaki uyum (docs/alt-kume-secim-kurali.md, Analiz).
 
-Puanlayıcı 2026-11-25'ten beri ölçme ve değerlendirme alanından bir uzmandır (kural,
-"Değişiklikler"); kodda ve dosya adlarında "alan öğretmeni / ogretmen" adı geçmişle
-uyum için korunmuştur. Uzmanın etiketleri ana analize (AS1, AS2) katılmaz; geçerlilik
-göstergesidir. Her ölçüt için ham uyum (Wilson aralığıyla), Cohen's kappa (büyük
-örneklem ve yüzdelik bootstrap aralığıyla), iki tarafın kategori dağılımı ve hesaba
-girmeyen soru sayısı verilir. --a ve --b verilirse uzman ile her değerlendiricinin
-tartışma öncesi etiketleri arasındaki kappa da verilir (yalnızca büyük örneklem aralığı).
+Puanlayıcı 2026-12-02'den beri bölümden bir üçüncü puanlayıcıdır (kural, "Değişiklikler");
+kodda ve dosya adlarında "alan öğretmeni / ogretmen" adı geçmişle uyum için korunmuştur.
+Üçüncü puanlayıcının etiketleri ana analize (AS1, AS2) katılmaz; geçerlilik göstergesidir.
+Her ölçüt için ham uyum (Wilson aralığıyla), Cohen's kappa (büyük örneklem ve yüzdelik
+bootstrap aralığıyla), ek olarak Gwet AC1 (bootstrap aralığıyla), iki tarafın kategori
+dağılımı ve hesaba girmeyen soru sayısı verilir. --a ve --b verilirse üçüncü puanlayıcı
+ile her değerlendiricinin tartışma öncesi etiketleri arasındaki kappa da verilir (yalnızca
+büyük örneklem aralığı).
 
 Bootstrap (2026-11-25, danışman önerisi): o ölçütte hesaba giren soru çiftlerinden aynı
 sayıda çift yerine koyarak çekilir, kappa B kez (varsayılan 2000) yeniden hesaplanır;
 aralık alfa/2 ve 1 - alfa/2 yüzdelikleridir. Tek üreteç random.Random(20261125) ölçütleri
 rapordaki sırayla dolaşır; aynı girdi aynı aralığı verir. Kappanın hesaplanamadığı
 örneklemler atlanır ve sayılır; B'nin %5'inden fazlaysa aralık verilmez.
+
+AC1 (2026-12-02, danışman önerisi): agreement.ac1_rows; bootstrap aynı yöntemle ve aynı B ile,
+ama ayrı bir üreteçle (random.Random(20261202)), böylece kappa aralıkları değişmez.
 
 Raporda soru kimlikleri ve koşullar listelenmez; yalnızca toplam sayılar yazılır.
 
@@ -26,7 +30,7 @@ import json
 import random
 from pathlib import Path
 
-from evaluation.agreement import KAPPAS, METHOD_NOTE, compute_kappas
+from evaluation.agreement import AC1_BOOTSTRAP_NOTE, AC1_NOTE, AC1_SEED, KAPPAS, METHOD_NOTE, ac1_cells, ac1_rows, compute_kappas
 from evaluation.common import DEFAULT_ALPHA, interval, load_key, num, table, write_json
 from evaluation.labels import Label, read_labels
 from evaluation.stats import bootstrap_kappa, kappa, wilson
@@ -34,7 +38,7 @@ from evaluation.subset import sha256_file
 
 REPORT_FILE = "alan-ogretmeni-uyumu.md"
 JSON_FILE = "alan-ogretmeni-uyumu.json"
-NOTE = ("Ölçme ve değerlendirme uzmanının etiketleri ana analize katılmaz; geçerlilik göstergesidir. "
+NOTE = ("Üçüncü puanlayıcının etiketleri ana analize katılmaz; geçerlilik göstergesidir. "
         "36 soru kappa için küçük bir örneklemdir.")
 BOOTSTRAP_REPLICATES = 2000
 BOOTSTRAP_SEED = 20261125
@@ -152,11 +156,11 @@ def _bootstrap_cell(row: dict) -> str:
 def render(result: dict) -> str:
     level = round((1 - result["alpha"]) * 100)
     replicates = result["bootstrap_replicates"]
-    lines = ["# Ölçme ve değerlendirme uzmanıyla uyum", "", f"**Yöntem notu:** {NOTE}", "",
-             "Karşılaştırma: ölçme ve değerlendirme uzmanının etiketleri ile iki değerlendiricinin tartışmadan sonraki "
+    lines = ["# Üçüncü puanlayıcıyla uyum", "", f"**Yöntem notu:** {NOTE}", "",
+             "Karşılaştırma: üçüncü puanlayıcının etiketleri ile iki değerlendiricinin tartışmadan sonraki "
              "ortak etiketleri (docs/alt-kume-secim-kurali.md, Analiz; puanlayıcı değişikliği: kuralın "
-             "\"Değişiklikler\" bölümü, 2026-11-25).", "",
-             f"Alt kümedeki soru: {result['subset_size']}. Sorunlu hücre: uzman dosyasında "
+             "\"Değişiklikler\" bölümü, 2026-11-25 ve 2026-12-02).", "",
+             f"Alt kümedeki soru: {result['subset_size']}. Sorunlu hücre: üçüncü puanlayıcının dosyasında "
              f"{result['problems']['teacher']}, ortak etiket dosyasında {result['problems']['joint']} "
              "(yalnızca alt kümedeki sorular sayıldı).", "",
              "## Uyum", ""]
@@ -166,10 +170,16 @@ def render(result: dict) -> str:
         rows = [[r["name"], r["n"], r["excluded"], num(r["raw"]["rate"]), interval(r["raw"]["ci_low"], r["raw"]["ci_high"]),
                  num(r["kappa"]), interval(r["ci_low"], r["ci_high"]), _bootstrap_cell(r), r["note"] or ""]
                 for r in result["kappas"]]
+        headers += ["AC1", f"AC1 %{level} GA (bootstrap)"]  # 2026-12-02: en sonda; önceki sütunlar aynı
+        for row, r in zip(rows, result["kappas"]):
+            row += ac1_cells(r.get("ac1"))
     else:
         headers = ["Ölçüt", "n", "Hesaba girmeyen", "Ham uyum", f"%{level} GA (Wilson)", "Kappa", f"%{level} GA", "Not"]
         rows = [[r["name"], r["n"], r["excluded"], num(r["raw"]["rate"]), interval(r["raw"]["ci_low"], r["raw"]["ci_high"]),
                  num(r["kappa"]), interval(r["ci_low"], r["ci_high"]), r["note"] or ""] for r in result["kappas"]]
+        headers += ["AC1"]
+        for row, r in zip(rows, result["kappas"]):
+            row += ac1_cells(r.get("ac1"), with_interval=False)
     lines += table(headers, rows)
     lines += ["", "Ham uyum: iki tarafın aynı kategoriyi verdiği soruların oranı (ağırlıklı satırlarda da ağırlıksız).",
               METHOD_NOTE]
@@ -178,17 +188,18 @@ def render(result: dict) -> str:
                      "yüzdelikleri. Kappanın hesaplanamadığı örneklemler (iki taraf da aynı tek kategoriye düştüğünde) "
                      f"atlanır ve sayılır; atlananlar B'nin %{round(BOOTSTRAP_MAX_SKIPPED * 100)}'inden fazlaysa aralık "
                      "verilmez.")
+    lines.append(AC1_NOTE + (" " + AC1_BOOTSTRAP_NOTE.format(replicates=replicates, seed=AC1_SEED) if replicates else ""))
     lines += ["", "## Kategori dağılımı", "",
               "Kategoriler dengesiz dağıldığında kappa ham uyuma göre düşük çıkabilir (Artstein ve Poesio, 2008; "
               "Sim ve Wright, 2005). Sayılar iki tarafta da geçerli etiketi olan sorulardır.", ""]
     for block in result["distributions"]:
         lines += [f"### {block['name']} (n = {block['n']})", ""]
-        lines += table(["Kategori", "Uzman", "Ortak etiket"],
+        lines += table(["Kategori", "Üçüncü puanlayıcı", "Ortak etiket"],
                        [[_show(c["category"]), c["teacher"], c["joint"]] for c in block["categories"]])
         lines.append("")
     if result["raters"]:
         lines += ["## Ek bilgi: tartışma öncesi etiketlerle", "",
-                  "Uzman ile her değerlendiricinin tartışmadan önceki etiketleri arasındaki kappa (büyük örneklem aralığı).", ""]
+                  "Üçüncü puanlayıcı ile her değerlendiricinin tartışmadan önceki etiketleri arasındaki kappa (büyük örneklem aralığı).", ""]
         names = list(result["raters"])
         rows = []
         for i, base in enumerate(result["kappas"]):
@@ -216,6 +227,8 @@ def run(teacher_path: Path, joint_path: Path, subset_path: Path, key_path: Path,
     wanted = set(ids)
     rows = with_raw_agreement(all_kappas(teacher, joint, ids, alpha), teacher, joint, ids, alpha)
     rows = with_bootstrap(rows, teacher, joint, ids, alpha, bootstrap)
+    # AC1: ayrı üreteç (AC1_SEED); kappa bootstrap'inin üreteci ve sonuçları değişmez
+    rows = [{**r, "ac1": item} for r, item in zip(rows, ac1_rows(rows, teacher, joint, ids, max(bootstrap, 0), alpha))]
     raters = {}
     for name, path in (("A", a_path), ("B", b_path)):
         if path:
@@ -242,9 +255,9 @@ def run(teacher_path: Path, joint_path: Path, subset_path: Path, key_path: Path,
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Ölçme ve değerlendirme uzmanı ile ortak etiketler arasındaki uyumu hesaplar.")
+    parser = argparse.ArgumentParser(description="Üçüncü puanlayıcı ile ortak etiketler arasındaki uyumu hesaplar.")
     parser.add_argument("--ogretmen", type=Path, required=True,
-                        help="Uzmanın doldurduğu dosya (seçenek adı geçmişle uyum için 'ogretmen')")
+                        help="Üçüncü puanlayıcının doldurduğu dosya (seçenek adı geçmişle uyum için 'ogretmen')")
     parser.add_argument("--ortak", type=Path, required=True, help="Tartışmadan sonraki ortak etiket dosyası")
     parser.add_argument("--alt-kume", type=Path, required=True, help="subset.py'nin alt-kume.json dosyası")
     parser.add_argument("--anahtar", type=Path, required=True)

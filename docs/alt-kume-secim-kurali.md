@@ -1,10 +1,10 @@
-# Alan öğretmeni alt kümesinin seçim kuralı
+# Üçüncü puanlayıcı alt kümesinin seçim kuralı
 
 Bu kural 144 soru üretilmeden ve puanlama başlamadan önce yazıldı. Kural yazıldıktan sonra değişirse değişiklik tarihi ve gerekçesiyle aşağıdaki "Değişiklikler" bölümüne eklenir.
 
 ## Amaç
 
-İki değerlendiricinin ortak etiketlerinin geçerliliğini sınamak için bir alan öğretmeni (ya da eğitim bilimleri alanından bir araştırma görevlisi) 144 sorudan 36'sını da puanlar. Alan öğretmeninin etiketleri ana analize (AS1, AS2) katılmaz; yalnızca geçerlilik göstergesi olarak raporlanır.
+İki değerlendiricinin ortak etiketlerinin geçerliliğini sınamak için bir üçüncü puanlayıcı 144 sorudan 36'sını da puanlar. Üçüncü puanlayıcının etiketleri ana analize (AS1, AS2) katılmaz; yalnızca geçerlilik göstergesi olarak raporlanır.
 
 ## Girdi
 
@@ -37,17 +37,19 @@ Seçilen hücrede soru yoksa (model boş yanıt döndürdüyse, yanıt yapı den
 - Seçim, 144 soru üretilip export.py ile anahtar dosyası oluşturulduktan sonra, değerlendirici dosyaları dağıtılmadan önce yapılır.
 - Seçim dosyası (alt-kume.json) anahtar dosyasıyla birlikte depo dışında saklanır. Koşul bilgisi içerdiği için puanlama bitene kadar depoya konmaz.
 - Seçim dosyasının SHA-256 özet değeri, değerlendirici dosyaları dağıtılmadan önce docs/bulgular/alt-kume-ozet.txt dosyasına yazılıp commit'lenir. Puanlama bittikten sonra seçim dosyası depoya eklenir; herkes özet değerini kontrol ederek listenin sonradan değişmediğini görebilir.
-- Alan öğretmenine yalnızca alt kümedeki sorular, değerlendiricilerle aynı biçimdeki bir dosyada ve aynı yönergeyle verilir. Sıra tohumla karıştırılır. Koşul, hedef düzey ve alt kümenin nasıl seçildiği alan öğretmenine söylenmez.
+- Üçüncü puanlayıcıya yalnızca alt kümedeki sorular, değerlendiricilerle aynı biçimdeki bir dosyada ve aynı yönergeyle verilir. Sıra tohumla karıştırılır. Koşul, hedef düzey ve alt kümenin nasıl seçildiği üçüncü puanlayıcıya söylenmez.
 
 ## Analiz
 
-- Alan öğretmeninin etiketleri, iki değerlendiricinin tartışmadan sonraki ortak etiketleriyle karşılaştırılır.
+- Üçüncü puanlayıcının etiketleri, iki değerlendiricinin tartışmadan sonraki ortak etiketleriyle karşılaştırılır.
 - Her ölçüt için ham uyum oranı ve Cohen's kappa (%95 güven aralığıyla) verilir: Bloom düzeyi, kabul edilebilirlik (0–1 hata), kaynağa dayalılık, cevaplanabilirlik ve tanıma hatası. Bloom düzeyi ve cevaplanabilirlik için doğrusal ağırlıklı kappa da verilir.
 - Kategoriler dengesiz dağıldığında kappa ham uyuma göre düşük çıkabilir. Bu yüzden her ölçütte iki tarafın kategori dağılımı da verilir (Artstein ve Poesio, 2008; Sim ve Wright, 2005).
-- Ek bilgi olarak alan öğretmeni ile her değerlendiricinin tartışma öncesi etiketleri arasındaki kappa da verilir.
+- Ek bilgi olarak üçüncü puanlayıcı ile her değerlendiricinin tartışma öncesi etiketleri arasındaki kappa da verilir.
 - 36 soru kappa için küçük bir örneklemdir; sonuçlar güven aralıklarıyla betimsel olarak yorumlanır.
 
 ## Değişiklikler
 
 - 2026-11-25, puanlayıcı: Danışmanın Hafta-5 geri bildirimiyle alt kümeyi puanlayacak kişi "alan öğretmeni (ya da eğitim bilimleri alanından bir araştırma görevlisi)" yerine "eğitim fakültesinin ölçme ve değerlendirme alanından bir araştırma görevlisi ya da öğretim elemanı" oldu. Gerekçe: sorular altı alandan geliyor ve tek bir alan öğretmeni bunların en fazla birinde uzman olur; Bloom düzeyi ve soru yazım hataları alan bilgisinden çok ölçme ve değerlendirme bilgisine dayanır. Bu kuraldaki "alan öğretmeni" ifadeleri bu kişiyi anlatır. Girdi, denge, seçim yöntemi, tohum, eksik soru kuralı ve kayıt biçimi değişmedi; değişiklik soru üretiminden ve seçimden önce yapıldı.
 - 2026-11-25, analiz: Danışmanın önerisiyle, uzmanla uyumdaki kappa değerleri için büyük örneklem güven aralığının yanında bootstrap güven aralığı da verilecek. Bu bir ekleme; var olan hesaplar değişmedi.
+- 2026-12-02, puanlayıcı kararı: Alt kümeyi bölümden Arş. Gör. Dr. Gürkan Kolaylı (Yönetim Bilişim Sistemleri; sayısal yöntemler, veri madenciliği, büyük veri) puanlayacak. Danışman puanlayıcının eğitimde ölçme ve değerlendirme alanından olmasını önermişti; bu alandan bir uzmanla iletişime geçilmedi. Gürkan Kolaylı puanlamayı kabul etti, projeyle bağlantısı yok ve bu projenin değerlendirilmesinde yer almıyor; puanlayıcının projenin değerlendirilmesinde yer almaması ön koşul olarak gözetildi. Alanı eğitimde ölçme ve değerlendirme olmadığından karşılaştırma uzman doğrulaması olarak değil, projeden bağımsız üçüncü bir puanlayıcıyla tutarlılık olarak yorumlanacak: Bloom düzeyi ve soru yazım hatalarında yüksek uyum etiketlerin doğruluğunu değil, yönergenin projeyi bilmeyen biri tarafından da aynı biçimde uygulanabildiğini gösterir. Karar soru üretiminden ve seçimden önce verildi.
+- 2026-12-02, ad güncellemesi ve AC1: Kural metnindeki "alan öğretmeni" ifadeleri "üçüncü puanlayıcı" olarak güncellendi (içerik değişmedi; puanlayıcı belli olduğu için Amaç bölümündeki seçenek parantezi kaldırıldı). Analize kappanın yanında ek olarak Gwet (2008) AC1 katsayısı eklendi; kappa birincil ölçü olarak kaldı ve var olan hesaplar değişmedi.
