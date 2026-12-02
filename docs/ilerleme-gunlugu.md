@@ -1197,3 +1197,16 @@ RAG koşulunun (AS1) altyapısı kuruldu. API, istemler, soru üretimi ve fronte
 - **Bilinen sınırlar:**
   - Gerçek etiketle çalıştırılmadı.
   - Ağırlıklı AC2 yok; sıralı ölçütlerde AC1 kısmi uyumu saymaz.
+
+## Deneme etiketlemesi (30 Kasım – 3 Aralık 2026)
+
+- **Ne yapıldı:**
+  - **Puanlama:** dosyalar ve yönerge 30 Kasım'da açılış görüşmesiyle birlikte WhatsApp üzerinden iki değerlendiriciye ayrı ayrı iletildi. Değerlendiriciler 69 pilot soruyu 1–2 Aralık'ta puanlayıp dosyalarını teslim etti.
+  - **S005 düzeltmesi:** bir değerlendiricinin S005 sorusunda "anahtar yanlış" (A) işaretiyle çelişen cevaplanabilirlik puanı (2), değerlendiricinin talimatıyla proje öğrencisi tarafından yönergeye uygun olarak 1'e düzeltildi; başka hiçbir hücre değiştirilmedi.
+  - **Rapor:** uyum hesabı ve `evaluation/trial_report.py` raporu 3 Aralık'ta depo dışında üretildi. `deneme-raporu.md` kural 5'e göre tarandı; gizli bilgi, soru metni, soru kimliği, koşul ya da hedef Bloom düzeyi içermediği görüldükten sonra `docs/bulgular/degerlendirme-denemesi-2/` altına kopyalandı. Ek Excel dosyası depo dışında kaldı. README'ye takvim, S005 notu ve rapor bağlantısı eklendi.
+- **Sonuçların özeti** (tartışma öncesi etiketler):
+  - Soru başına puanlama süresi ortalama 1,81 dakika (A 1,52, B 2,10).
+  - En çok ayrışılan ölçüt cevaplanabilirlik: ham uyum 0,594, kappa 0,437 (doğrusal ağırlıklı 0,635), AC1 0,507. En düşük ham uyumlu ve en düşük kappalı ölçüt aynı.
+  - Bloom düzeyinde en sık karışan çift Hatırlama ↔ Anlama (10 soru). En çok ayrışılan yazım maddesi Madde 1 (Belirsiz ya da anlaşılmaz bilgi, 15 soru).
+- **Nasıl doğrulandı:** raporun depodaki kopyası kaynak dosyayla bayt bayt aynı (`cmp`). Tarama gizli bilgi desenlerinde, soru kimliğinde (S + sayı), koşul adlarında ve "hedef" sözcüğünde eşleşme vermedi. `pytest` geçti.
+- **Bilinen sınırlar:** 69 soru kappa için küçük bir örneklem; sorular pilot sorular, sonuçlar ana deneye girmez ve yalnızca yönergenin netleştirilmesi için kullanılır. Tartışma toplantısı (13–16 Aralık) ve yönerge 2. sürümü henüz yapılmadı.

@@ -117,7 +117,7 @@ Danışmanın Hafta-1 geri bildiriminden sonra literatür değerlendirmesi yenid
 | Güz 11–12 | Bloom yönlendirmeli istem, çeldirici adımı, tekrar eleme; pilot videolarda üretim |
 | Güz 13–14 | Değerlendirme yönergesi, iki değerlendiriciyle pilot etiketleme ve kappa |
 | Güz 11–14 | Hafta-4 eki (danışman): üçüncü puanlayıcıyla yönergenin kısa bir okuması; en çok ayrışılan ölçütün kaydı |
-| Deneme etiketlemesi (Aralık 2026) | Açılış görüşmesi ve dosyalar 30 Kasım'da WhatsApp üzerinden; iki değerlendirici 1–2 Aralık'ta puanladı ve dosyalarını teslim etti; tartışma 13–16 Aralık; yönerge 2. sürüm 17–25 Aralık |
+| Deneme etiketlemesi (30 Kasım – Aralık 2026) | Açılış görüşmesi ve dosyalar 30 Kasım'da WhatsApp üzerinden; iki değerlendirici 1–2 Aralık'ta puanladı ve dosyalarını teslim etti; uyum hesabı ve deneme raporu 3 Aralık'ta tamamlandı; tartışma 13–16 Aralık; yönerge 2. sürüm 17–25 Aralık |
 | Bahar 1–2 | Düzeltmeler ve öğretmen onay ekranı → prototip sürüm 2 |
 | Bahar 3–4 | 144 soru üretimi |
 | Bahar 5–6 | Kör uzman değerlendirmesi. Hafta-4 eki (danışman): alt kümede üçüncü puanlayıcı puanlaması; alt küme kappası için bootstrap güven aralığı |
