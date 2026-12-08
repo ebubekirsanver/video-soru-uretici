@@ -43,7 +43,7 @@ python -m evaluation.agreement --a <A.xlsx> --b <B.xlsx> --anahtar <anahtar.json
 Tartışmadan önceki etiketlerle çalıştırılır. Çıktılar:
 
 - `uyum-raporu.md`, `uyum.json`: kappa değerleri, aralıklar, ek olarak Gwet AC1 ve bootstrap aralığı (aşağıda "Gwet AC1"), eksik ve geçersiz hücreler.
-- `anlasmazliklar.xlsx`: tartışma toplantısı için; koşul bilgisi içermez.
+- `anlasmazliklar.xlsx`: anlaşmazlıkların tartışması (toplantı ya da yazılı) için; koşul bilgisi içermez.
 - `ortak-etiket-sablonu.xlsx`: tartışmadan sonra doldurulacak boş dosya.
 
 Rapordaki eksik ya da geçersiz hücreleri değerlendiriciye düzelttir ve komutu yeniden çalıştır.
@@ -62,7 +62,7 @@ python -m evaluation.analysis --ortak <ortak.xlsx> --anahtar <anahtar.json> --ci
 
 ## Deneme raporu
 
-Deneme etiketlemesinde (pilot sorular) iki değerlendiricinin tartışmadan önceki dosyalarıyla, uyumun ötesinde yönergenin netleştirilmesi için gerekenleri verir: en çok ayrışılan ölçüt, yazım maddeleri bazında ayrışma ve puanlama süresi. `agreement`'tan sonra, tartışma toplantısından önce çalıştırılır.
+Deneme etiketlemesinde (pilot sorular) iki değerlendiricinin tartışmadan önceki dosyalarıyla, uyumun ötesinde yönergenin netleştirilmesi için gerekenleri verir: en çok ayrışılan ölçüt, yazım maddeleri bazında ayrışma ve puanlama süresi. `agreement`'tan sonra, anlaşmazlıkların tartışmasından önce çalıştırılır.
 
 ```
 python -m evaluation.trial_report --a <A.xlsx> --b <B.xlsx> --anahtar <anahtar.json> --cikti <depo-dışı-klasör> [--sure-a "<oturumlar>"] [--sure-b "<oturumlar>"]

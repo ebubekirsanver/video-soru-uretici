@@ -1210,3 +1210,4 @@ RAG koşulunun (AS1) altyapısı kuruldu. API, istemler, soru üretimi ve fronte
   - Bloom düzeyinde en sık karışan çift Hatırlama ↔ Anlama (10 soru). En çok ayrışılan yazım maddesi Madde 1 (Belirsiz ya da anlaşılmaz bilgi, 15 soru).
 - **Nasıl doğrulandı:** raporun depodaki kopyası kaynak dosyayla bayt bayt aynı (`cmp`). Tarama gizli bilgi desenlerinde, soru kimliğinde (S + sayı), koşul adlarında ve "hedef" sözcüğünde eşleşme vermedi. `pytest` geçti.
 - **Bilinen sınırlar:** 69 soru kappa için küçük bir örneklem; sorular pilot sorular, sonuçlar ana deneye girmez ve yalnızca yönergenin netleştirilmesi için kullanılır. Tartışma toplantısı (13–16 Aralık) ve yönerge 2. sürümü henüz yapılmadı.
+- 2026-12-08: Tartışmanın toplantı yerine yazılı yapıldığı README ve yol haritasına işlendi; tarihler Hafta-7 belgesiyle aynı.

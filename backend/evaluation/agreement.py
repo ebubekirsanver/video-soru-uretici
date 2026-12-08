@@ -1,8 +1,8 @@
 """İki değerlendiricinin tartışmadan önceki etiketleriyle uyum hesabı.
 
-Çıktılar: uyum raporu (md ve JSON), tartışma toplantısı için anlaşmazlık listesi
+Çıktılar: uyum raporu (md ve JSON), anlaşmazlıkların tartışması (toplantı ya da yazılı) için anlaşmazlık listesi
 ve ortak etiket şablonu. Anlaşmazlık listesi ve şablon kimlikleri taşır, koşul
-ve hedef düzey bilgisi taşımaz: toplantı da kör yapılır.
+ve hedef düzey bilgisi taşımaz: tartışma da kör yapılır.
 
 Çalıştırma (backend klasöründen):
     python -m evaluation.agreement --a <A.xlsx> --b <B.xlsx> --anahtar <anahtar.json> --cikti <klasör>

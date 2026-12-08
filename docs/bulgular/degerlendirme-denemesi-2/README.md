@@ -2,7 +2,7 @@
 
 Deneme etiketlemesi için üretilen değerlendirici dosyaları. Pilot 2'nin `questions-v3` sonuçlarından (6 video × 2 koşul) "anahtar yanlış" (A) kuralıyla ve değerlendirme yönergesinin metniyle yeniden üretildi (2026-11-25).
 
-Dosyalar ve yönerge 30 Kasım 2026'da, açılış görüşmesiyle birlikte WhatsApp üzerinden değerlendiricilere ayrı ayrı iletildi; teslim en geç 10 Aralık 2026; tartışma toplantısı 13–16 Aralık 2026. Değerlendiriciler puanlamayı 1–2 Aralık 2026'da tamamlayıp dosyalarını teslim etti.
+Dosyalar ve yönerge 30 Kasım 2026'da, açılış görüşmesiyle birlikte WhatsApp üzerinden değerlendiricilere ayrı ayrı iletildi; teslim en geç 10 Aralık 2026; anlaşmazlıkların tartışması yazılı olarak yapılıyor: en öğretici 24 anlaşmazlık, iki değerlendiricinin gerekçelerini ve ortak kararlarını yazacağı bir listeyle 3 Aralık 2026'da kendilerine iletildi (teslim 16 Aralık 2026); ortak kararı değerlendiriciler verir, proje öğrencisi puan vermez. Değerlendiriciler puanlamayı 1–2 Aralık 2026'da tamamlayıp dosyalarını teslim etti.
 
 **Not:** Bir değerlendiricinin S005 sorusunda 'anahtar yanlış' (A) işaretiyle çelişen cevaplanabilirlik puanı (2), değerlendiricinin talimatıyla proje öğrencisi tarafından yönergeye uygun olarak 1'e düzeltildi; başka hiçbir hücre değiştirilmedi.
 

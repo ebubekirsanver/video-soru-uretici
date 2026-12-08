@@ -13,7 +13,7 @@ yeniden kullanır; onlara ek olarak şunları verir:
 - ölçüt başına ağırlıksız Gwet AC1 ve bootstrap aralığı (2026-12-02; agreement.ac1_rows,
   B = 2000, tohum 20261202; kappa birincildir).
 
-Raporda koşul ve modelin hedeflediği Bloom düzeyi yoktur (tartışma toplantısı kör
+Raporda koşul ve modelin hedeflediği Bloom düzeyi yoktur (tartışma kör
 yapılır; agreement.py'deki kuralla aynı). deneme-raporu.md soru metni ve kimlik içermez;
 deneme-raporu-ek.xlsx anlaşmazlıklarda soru kimliği ve metni içerir. Bu yüzden --cikti
 depo dışında olmalıdır; özet rapor depoya sonra elle konur.
