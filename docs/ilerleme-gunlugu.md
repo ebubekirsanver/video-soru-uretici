@@ -1211,3 +1211,14 @@ RAG koşulunun (AS1) altyapısı kuruldu. API, istemler, soru üretimi ve fronte
 - **Nasıl doğrulandı:** raporun depodaki kopyası kaynak dosyayla bayt bayt aynı (`cmp`). Tarama gizli bilgi desenlerinde, soru kimliğinde (S + sayı), koşul adlarında ve "hedef" sözcüğünde eşleşme vermedi. `pytest` geçti.
 - **Bilinen sınırlar:** 69 soru kappa için küçük bir örneklem; sorular pilot sorular, sonuçlar ana deneye girmez ve yalnızca yönergenin netleştirilmesi için kullanılır. Tartışma toplantısı (13–16 Aralık) ve yönerge 2. sürümü henüz yapılmadı.
 - 2026-12-08: Tartışmanın toplantı yerine yazılı yapıldığı README ve yol haritasına işlendi; tarihler Hafta-7 belgesiyle aynı.
+
+## 2026-12-09: Hafta-7 geri bildirimi, kayıt düzeltmeleri
+
+- **Ne yapıldı:**
+  1. Alt küme kuralına (`docs/alt-kume-secim-kurali.md`, "Değişiklikler") Hafta-6 ifadesinin düzeltme kaydı eklendi.
+  2. Deneme README'sine (`docs/bulgular/degerlendirme-denemesi-2/README.md`) teslim edilen dosyaların kaynağı ve SHA-256 özetleri eklendi.
+  3. Deneme README'sine 24 anlaşmazlığın seçim ölçütü eklendi.
+  4. README'de S005 düzeltmesi tek yerde anlatılıyor (başka hücre değişmedi); dosya bilgileri ayrı başlık altında ("Dosya bilgileri").
+  5. Yol haritasında "Kör uzman değerlendirmesi" "Kör insan değerlendirmesi" oldu.
+- **Nasıl doğrulandı:** yalnızca belgeler değişti; `pytest` geçti (725 test).
+- **Bilinen sınırlar:** puanlamanın yapıldığı metin dosyaları saklanmadığı için aktarmanın doğruluğu doğrulanamıyor; ham veri kuralları ve dosya biçimi denetimi henüz yapılmadı.

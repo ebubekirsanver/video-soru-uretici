@@ -4,7 +4,20 @@ Deneme etiketlemesi için üretilen değerlendirici dosyaları. Pilot 2'nin `que
 
 Dosyalar ve yönerge 30 Kasım 2026'da, açılış görüşmesiyle birlikte WhatsApp üzerinden değerlendiricilere ayrı ayrı iletildi; teslim en geç 10 Aralık 2026; anlaşmazlıkların tartışması yazılı olarak yapılıyor: en öğretici 24 anlaşmazlık, iki değerlendiricinin gerekçelerini ve ortak kararlarını yazacağı bir listeyle 3 Aralık 2026'da kendilerine iletildi (teslim 16 Aralık 2026); ortak kararı değerlendiriciler verir, proje öğrencisi puan vermez. Değerlendiriciler puanlamayı 1–2 Aralık 2026'da tamamlayıp dosyalarını teslim etti.
 
-**Not:** Bir değerlendiricinin S005 sorusunda 'anahtar yanlış' (A) işaretiyle çelişen cevaplanabilirlik puanı (2), değerlendiricinin talimatıyla proje öğrencisi tarafından yönergeye uygun olarak 1'e düzeltildi; başka hiçbir hücre değiştirilmedi.
+### Teslim edilen dosyaların kaynağı
+
+İki değerlendirici puanlamayı kendi bilgisayarlarında bir metin dosyasında yaptı. Puanlarını ve notlarını Excel'e aktarmak için bir yapay zekâ aracı kullandılar (bildirdiklerine göre ChatGPT ya da Claude; hangisi olduğunu kesin belirtmediler). Gerekçeleri işi kolaylaştırmaktı. İkisi de aracı yalnızca aktarma için kullandığını, puanları ve notları kendisinin verdiğini proje öğrencisine yazılı olarak bildirdi (9 Aralık 2026). Puanlamanın yapıldığı metin dosyaları saklanmadığından aktarmanın doğruluğu bağımsız olarak doğrulanamıyor; bu deneme etiketlemesinin bir sınırlılığıdır. Deneme sonuçları ana deneye girmez.
+
+- Değerlendirici A: Teslim edilen dosya dağıtılan dosya değil. Araçla 2 Aralık 2026 16:26'da (Türkiye saati) sıfırdan oluşturulmuş; bu yüzden Yönerge ve transkript sayfaları yok ve "Yazım maddeleri" sayfasının adı "Yazım Hataları". SHA-256: `b55d8d4a1997d3aedea9593e7af576417f46a57d9df98055b4d1eb341855a808`.
+- Değerlendirici B: Teslim edilen dosya dağıtılan dosyanın kendisi; araçla 2 Aralık 2026 14:11'de yeniden kaydedilmiş. SHA-256 (teslim edildiği hâliyle): `e9132ea50a1c2b4883ccbddc81c818ccdd37080aff18296ee783b9d3363977cd`. S005'teki cevaplanabilirlik puanı (2), "anahtar yanlış" işaretiyle çeliştiği için değerlendiricinin talimatıyla proje öğrencisi tarafından yönergeye uygun olarak 1'e düzeltildi; başka hiçbir hücre değiştirilmedi (iki dosya hücre hücre karşılaştırıldı; tek fark Sorular sayfası N7); analizde kullanılan dosyanın SHA-256 özeti: `7150827b614894a17c54ea46475c28cfbe3954359b1dce6e30dfd637fe29d3e8`.
+
+Ana deneyde bu durum tekrarlanmayacak: değerlendiriciler puanlamayı dağıtılan Excel dosyasında yapacak, dosya teslim anında SHA-256 özetiyle kaydedilecek ve bir düzeltme gerekirse değerlendiricinin kendisi yapacak (kurallar Aralık sonuna kadar ana deney protokolüne eklenecek).
+
+### Yazılı tartışmaya giden 24 anlaşmazlığın seçimi
+
+Listeye şu sorular alındı (bir soru birden çok ölçütten gelebilir): Bloom düzeyinde ayrışan 12 sorunun tamamı, "anahtar yanlış" işaretinde ayrışan 5 sorunun tamamı, cevaplanabilirlikte en az 2 puan fark olan 7 soru ve madde 4'te (en uzun seçenek doğru) ayrışan 5 soru. Bir puanlık cevaplanabilirlik farkları ile madde 1 ve 2'deki ayrışmalar listeye alınmadı; bunlar yönergenin 2. sürümünde örneklerle ele alınacak. Deneme ana deneye girmediği için seçim yapıldı; ana deneyde bütün anlaşmazlıklar tartışılacak.
+
+### Dosya bilgileri
 
 - Soru: 69. Üretilemeyen konu: 3. Eksik çift: 0. 6 video × 2 koşul × 6 konu = 72 konunun 3'ünde soru üretilemedi.
 - Tohum: 20261125.

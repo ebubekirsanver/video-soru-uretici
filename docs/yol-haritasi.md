@@ -120,7 +120,7 @@ Danışmanın Hafta-1 geri bildiriminden sonra literatür değerlendirmesi yenid
 | Deneme etiketlemesi (30 Kasım – Aralık 2026) | Açılış görüşmesi ve dosyalar 30 Kasım'da WhatsApp üzerinden; iki değerlendirici 1–2 Aralık'ta puanladı ve dosyalarını teslim etti; uyum hesabı ve deneme raporu 3 Aralık'ta tamamlandı; yazılı tartışma 3–16 Aralık; yönerge 2. sürüm 17–25 Aralık |
 | Bahar 1–2 | Düzeltmeler ve öğretmen onay ekranı → prototip sürüm 2 |
 | Bahar 3–4 | 144 soru üretimi |
-| Bahar 5–6 | Kör uzman değerlendirmesi. Hafta-4 eki (danışman): alt kümede üçüncü puanlayıcı puanlaması; alt küme kappası için bootstrap güven aralığı |
+| Bahar 5–6 | Kör insan değerlendirmesi. Hafta-4 eki (danışman): alt kümede üçüncü puanlayıcı puanlaması; alt küme kappası için bootstrap güven aralığı |
 | Bahar 7–8 | Öğrenci değerlendirmesi (SUS) |
 | Bahar 9–10 | Analizler |
 | Bahar 11–14 | Rapor ve sunum |
