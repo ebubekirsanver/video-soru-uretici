@@ -1266,3 +1266,9 @@ RAG koşulunun (AS1) altyapısı kuruldu. API, istemler, soru üretimi ve fronte
   - Kopyalamadan önce gizli bilgi, yerel dosya yolu ve koşul bilgisi için tarandı.
   - `pytest` geçti.
 - **Bilinen sınırlar:** Ortak kararlar değerlendiricilerce bir yapay zekâ aracıyla yazıya dökülmüş tartışma listesinden alındı (bkz. deneme README'si). Uzlaşılan düzey, ayrışmayan sorularda iki değerlendiricinin aynı verdiği düzeydir; bu sorular tartışılmadı.
+
+## 2026-12-12: Ana deney protokolüne ham veri kuralları
+- **Ne yapıldı:** `docs/ana-deney-protokolu.md`'ye "Kayıt ve körleme"nin arkasına "Puanlama ve ham veri kuralları" bölümü eklendi. Bölümde sekiz kural var: dağıtım, puanlama (yapay zekâ aracı yasağı), teslim anında SHA-256, düzeltmeyi değerlendiricinin yapması, biçim denetimi, analizde yalnızca kayıtlı dosyalar, bütün anlaşmazlıkların tartışılması ve teslim kaydının yayımı. "Değişiklikler" bölümüne bu eklemenin kaydı yazıldı.
+- **Neden:** Danışmanın Hafta-7 geri bildirimi. Deneme etiketlemesinde değerlendiriciler puanları ve tartışma listesini bir yapay zekâ aracıyla Excel'e aktarmıştı (bkz. `docs/bulgular/degerlendirme-denemesi-2/README.md`).
+- **Nasıl doğrulandı:** yalnızca belge değişti, kod değişmedi; `pytest` geçti.
+- **Bilinen sınırlar:** kuralları denetleyen kod (biçim denetimi, teslim kaydı, analizde özet karşılaştırması) henüz yok.

@@ -42,6 +42,19 @@ Sonuç dosyaları koşul bilgisi taşıdığı için puanlama bitene kadar depo 
 
 Üretimden sonra hiçbir soru elle düzeltilmez.
 
+## Puanlama ve ham veri kuralları
+
+Değerlendirici dosyaları ana deneyin ham verisidir. Bu kurallar, analizdeki her etiketin değerlendiricinin teslim ettiği etiket olduğunu gösterebilmek içindir.
+
+1. **Dağıtım:** Her değerlendiriciye `evaluation.export` ile üretilen kendi dosyası verilir. Dağıtılan dosyaların SHA-256 özetleri dağıtımdan önce depo dışındaki teslim kaydına yazılır.
+2. **Puanlama:** Puanlama, dağıtılan Excel dosyasında doğrudan yapılır. Puanlamada, gerekçe yazımında ve anlaşmazlıkların tartışmasında yapay zekâ aracı kullanılmaz; dosya bir programla ya da yapay zekâ aracıyla yeniden oluşturulmaz, dönüştürülmez ya da doldurulmaz.
+3. **Teslim:** Değerlendiricinin teslim ettiği dosya, teslim alındığı anda SHA-256 özetiyle (tarih, değerlendirici, dosya adı) teslim kaydına yazılır ve hiç değiştirilmez. Proje öğrencisi dosyayı açıp kaydetmez.
+4. **Düzeltme:** Bir hücrede düzeltme gerekirse (ör. yönergeyle çelişen bir puan) proje öğrencisi düzeltmez. Değerlendirici dosyayı kendisi düzeltip yeniden teslim eder; yeni dosya yeni bir özetle kaydedilir, eski dosya silinmez.
+5. **Biçim denetimi:** Teslim alınan dosya, dağıtılan dosyayla karşılaştırılır: sayfa adları ve sırası, soru kimlikleri ve sırası, değerlendiricinin doldurmadığı hücreler. Fark çıkarsa dosya analize alınmaz; değerlendiriciden dağıtılan dosyayı doldurması yeniden istenir.
+6. **Analiz:** Analiz yalnızca teslim kaydındaki dosyalarla yapılır; analiz betikleri dosyanın özetini kayıtla karşılaştırır.
+7. **Tartışma:** Ana deneyde bütün anlaşmazlıklar tartışılır (deneme etiketlemesindeki gibi seçim yapılmaz). Tartışma listesi de 2–6. kurallara tabidir.
+8. **Yayım:** Teslim kaydı puanlama bitene kadar depo dışındadır; puanlama bitince özetler depoya eklenir.
+
 ## Değişiklikler
 
-(Henüz yok.)
+- 2026-12-12, puanlama ve ham veri kuralları: Danışmanın Hafta-7 geri bildirimi üzerine "Puanlama ve ham veri kuralları" bölümü eklendi (teslim anında SHA-256, düzeltmeyi değerlendiricinin yapması, analizde yalnızca kayıtlı dosyalar). 2. kuraldaki yapay zekâ yasağı, deneme etiketlemesinde değerlendiricilerin puanları ve tartışma listesini bir yapay zekâ aracıyla Excel'e aktarmasından sonra eklendi (bkz. docs/bulgular/degerlendirme-denemesi-2/README.md). Üretim kuralları değişmedi; değişiklik soru üretiminden ve puanlamadan önce yapıldı.

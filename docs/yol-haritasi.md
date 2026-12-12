@@ -181,6 +181,11 @@ Danışmanın Hafta-1 geri bildiriminden sonra literatür değerlendirmesi yenid
   - **Deneme etiketlemesi tarihleri:** dosyalar ve yönerge 30 Kasım 2026'da değerlendiricilere iletildi; teslim en geç 10 Aralık; yazılı tartışma 3–12 Aralık, 12 Aralık 2026'da teslim edildi (`docs/bulgular/degerlendirme-denemesi-2/README.md`).
   - **Yönergenin puanlayıcı gözüyle okunması (yapıldı, 2026-12-12):** proje öğrencisi yönergeyi okudu ve deneme sorularıyla puanlama alıştırması yaparak dört belirsizlik buldu; notlar docs/yonerge-v2-notlari.md dosyasında. Deneme sonuçlarının yorumu Hafta-8 belgesinde.
   - **Bahar'da üretimden önce:** kuru çalıştırma yapılacak (`experiment/ana_deney.py`, `--calistir` olmadan) ve ana deney protokolünde değişiklik olmadığı gösterilecek.
+- **Hafta-7 geri bildirimi, Aralık sonu işleri:**
+  - **Ham veri kuralları:** ana deney protokolüne yazıldı (2026-12-12).
+  - **Dosya biçimi denetimi ve teslim kaydı (kod ve testler):** sırada.
+  - **Yönerge 2. sürüm (17–25 Aralık):** notlar `docs/yonerge-v2-notlari.md`'de; ana puanlamadan önce dondurulacak.
+  - **Yönergenin üçüncü puanlayıcıyla okunması:** yönerge 2. sürümden sonra.
 - **İstem (2026-11-04):** Pilot 2'den sonra ana deney istemi `questions-v3` olarak donduruldu (git etiketi `istem-v3-ana-deney`); `questions-v4` kullanılmayacak. Gerekçe: docs/bulgular/pilot-2/pilot-2.md, "Karar".
 
 ### İkincil deneyler
