@@ -53,6 +53,26 @@ En sık karışan düzey çiftleri:
 - Anlama ↔ Uygulama: 1 soru (A Anlama / B Uygulama: 0; A Uygulama / B Anlama: 1)
 - Anlama ↔ Değerlendirme: 1 soru (A Anlama / B Değerlendirme: 0; A Değerlendirme / B Anlama: 1)
 
+### Cevaplanabilirlikte ayrışmanın yönü
+
+Satır değerlendirici A, sütun değerlendirici B.
+
+| A \ B | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| 1 | 6 | 1 | 1 | 3 | 0 |
+| 2 | 0 | 3 | 4 | 2 | 0 |
+| 3 | 0 | 0 | 2 | 2 | 0 |
+| 4 | 0 | 0 | 2 | 5 | 3 |
+| 5 | 0 | 0 | 1 | 9 | 25 |
+
+Ayrışan soru: 28.
+
+En sık ayrışan puan çiftleri:
+
+- 4 ↔ 5: 12 soru (A 4 / B 5: 3; A 5 / B 4: 9)
+- 2 ↔ 3: 4 soru (A 2 / B 3: 4; A 3 / B 2: 0)
+- 3 ↔ 4: 4 soru (A 3 / B 4: 2; A 4 / B 3: 2)
+
 ## Yazım maddeleri bazında ayrışma
 
 İki değerlendiricinin de "Hatalı maddeler" hücresi geçerli olan soru: 69. A = anahtar yanlış (Moore vd. listesinin maddesi değil). Ayrışma = yalnız değerlendirici A + yalnız değerlendirici B.

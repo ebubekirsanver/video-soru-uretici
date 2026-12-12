@@ -7,6 +7,8 @@ yeniden kullanır; onlara ek olarak şunları verir:
 - ölçütlerin ham uyuma göre sıralanması, en düşük ham uyumlu ve en düşük kappalı ölçüt
   (kategoriler dengesizse ikisi farklı çıkabilir; kappa sıralamasında ağırlıksız kappa),
 - Bloom düzeyinde 6×6 çapraz tablo (satır A, sütun B) ve en sık karışan üç düzey çifti,
+- cevaplanabilirlikte (1-5) 5×5 çapraz tablo (satır A, sütun B), ayrışan soru sayısı ve en sık
+  ayrışan üç puan çifti (2026-12-12),
 - yazım maddeleri (1-19 ve A) bazında yalnız A / yalnız B / ikisi birlikte sayıları,
 - birincil (A kuralıyla) ve ek (yalnızca 19 madde) kabul edilebilirlik,
 - puanlama süresi (--sure-a / --sure-b),
@@ -66,6 +68,7 @@ AC1_SENTENCE = ("Ham uyumu yüksek ama kappası düşük bir ölçütte AC1 de v
 CORRECTIONS_TITLE = "Düzeltilmesi gereken hücreler"
 CANDIDATE_COUNT = 5  # "yönerge 2. sürümünde netleştirilecek adaylar"
 CONFUSED_PAIRS = 3
+ANSWERABLE_SCORES = [1, 2, 3, 4, 5]  # cevaplanabilirlik ölçeği (labels.py: 1-5 arası tam sayı)
 SESSION_RE = re.compile(r"(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})\s*/\s*(\d+)")
 SESSION_FORMAT = "SS:DD-SS:DD/soru sayısı, oturumlar noktalı virgülle (ör. 14:00-15:10/35; 20:30-21:25/34)"
 
@@ -185,6 +188,27 @@ def bloom_crosstab(a: dict[str, Label], b: dict[str, Label], ids: list[str]) -> 
     return {"matrix": matrix, "confused": pairs[:CONFUSED_PAIRS], "all_pairs": pairs}
 
 
+def answerable_crosstab(a: dict[str, Label], b: dict[str, Label], ids: list[str]) -> dict:
+    """Cevaplanabilirlik (1-5) için 5×5 çapraz tablo: satır A, sütun B (2026-12-12).
+
+    Bloom tablosuyla aynı yol: yalnızca iki tarafta da puanı geçerli olan sorular sayılır (_used).
+    Ayrıca köşegen dışındaki toplam (ayrışan soru) ve ayrışan puan çiftleri (sıra gözetmeden, çoktan aza;
+    a_b = A küçük puan / B büyük puan, b_a = tersi) döner.
+    """
+    matrix = {x: {y: 0 for y in ANSWERABLE_SCORES} for x in ANSWERABLE_SCORES}
+    for x, y in _used(a, b, ids, "answerable"):
+        matrix[x][y] += 1
+    disagreements = sum(matrix[x][y] for x in ANSWERABLE_SCORES for y in ANSWERABLE_SCORES if x != y)
+    pairs = []
+    for i, x in enumerate(ANSWERABLE_SCORES):
+        for y in ANSWERABLE_SCORES[i + 1:]:
+            count = matrix[x][y] + matrix[y][x]
+            if count:
+                pairs.append({"scores": (x, y), "count": count, "a_b": matrix[x][y], "b_a": matrix[y][x]})
+    pairs.sort(key=lambda p: -p["count"])  # eşitlikte puan sırası korunur
+    return {"matrix": matrix, "disagreements": disagreements, "confused": pairs[:CONFUSED_PAIRS], "all_pairs": pairs}
+
+
 def flaw_disagreement(a: dict[str, Label], b: dict[str, Label], ids: list[str]) -> dict:
     """1-19 ve A için yalnız A / yalnız B / ikisi birlikte. Yalnızca iki tarafta da "Hatalı maddeler"i geçerli sorular."""
     names = flaw_names()  # Türkçe adlar (yönerge, Bölüm 4); A için common.KEY_WRONG_NAME
@@ -274,6 +298,7 @@ def build(a_path: Path, b_path: Path, key_path: Path, alpha: float = DEFAULT_ALP
         "criteria": rows,
         "ranking": ranking(rows),
         "bloom": bloom_crosstab(a, b, ids),
+        "answerable": answerable_crosstab(a, b, ids),
         "flaws": flaw_disagreement(a, b, ids),
         "acceptability": acceptability(a, b, ids, alpha),
         "timing": timings,
@@ -332,6 +357,14 @@ def render(result: dict) -> str:
     lines += ["", "En sık karışan düzey çiftleri:", ""]
     lines += [f"- {p['levels'][0]} ↔ {p['levels'][1]}: {p['count']} soru (A {p['levels'][0]} / B {p['levels'][1]}: {p['a_b']}; "
               f"A {p['levels'][1]} / B {p['levels'][0]}: {p['b_a']})" for p in bloom["confused"]] or ["- Karışan çift yok."]
+    # Cevaplanabilirlik: Bloom bölümüyle aynı biçimde 5×5 tablo (2026-12-12)
+    answer = result["answerable"]
+    lines += ["", "### Cevaplanabilirlikte ayrışmanın yönü", "", "Satır değerlendirici A, sütun değerlendirici B.", ""]
+    lines += table(["A \\ B", *(str(y) for y in ANSWERABLE_SCORES)],
+                   [[x, *(answer["matrix"][x][y] for y in ANSWERABLE_SCORES)] for x in ANSWERABLE_SCORES])
+    lines += ["", f"Ayrışan soru: {answer['disagreements']}.", "", "En sık ayrışan puan çiftleri:", ""]
+    lines += [f"- {p['scores'][0]} ↔ {p['scores'][1]}: {p['count']} soru (A {p['scores'][0]} / B {p['scores'][1]}: {p['a_b']}; "
+              f"A {p['scores'][1]} / B {p['scores'][0]}: {p['b_a']})" for p in answer["confused"]] or ["- Ayrışan çift yok."]
     flaws = result["flaws"]
     lines += ["", "## Yazım maddeleri bazında ayrışma", "",
               f"İki değerlendiricinin de \"Hatalı maddeler\" hücresi geçerli olan soru: {flaws['compared']}. "
@@ -377,7 +410,7 @@ def _sheet(wb: Workbook, title: str, headers: list[str], rows: list[list], width
 
 
 def write_appendix(path: Path, result: dict, a_path: Path) -> None:
-    """Madde bazında ayrışma, Bloom çapraz tablosu, anlaşmazlıklar (kimlik ve soru metniyle) ve düzeltilecek hücreler."""
+    """Madde bazında ayrışma, Bloom ve cevaplanabilirlik çapraz tabloları, anlaşmazlıklar (kimlik ve soru metniyle) ve düzeltilecek hücreler."""
     wb = Workbook()
     wb.properties.creator = ""
     wb.remove(wb.active)
@@ -387,6 +420,10 @@ def write_appendix(path: Path, result: dict, a_path: Path) -> None:
     matrix = result["bloom"]["matrix"]
     _sheet(wb, "Bloom çapraz tablosu", ["A \\ B", *BLOOM_LEVELS], [[x, *(matrix[x][y] for y in BLOOM_LEVELS)] for x in BLOOM_LEVELS],
            {"A": 16})
+    answer = result["answerable"]["matrix"]
+    # Excel sayfa adı en çok 31 karakter olabildiği için "tablosu" değil "tablo"
+    _sheet(wb, "Cevaplanabilirlik çapraz tablo", ["A \\ B", *ANSWERABLE_SCORES],
+           [[x, *(answer[x][y] for y in ANSWERABLE_SCORES)] for x in ANSWERABLE_SCORES])
     texts = question_texts(a_path)
     _sheet(wb, "Anlaşmazlıklar", [COL_ID, COL_QUESTION, "Alan", "Değerlendirici A", "Değerlendirici B"],
            [[d["id"], texts.get(d["id"], ""), d["field"], d["a"], d["b"]] for d in result["disagreements"]],

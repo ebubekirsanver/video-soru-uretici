@@ -1222,3 +1222,15 @@ RAG koşulunun (AS1) altyapısı kuruldu. API, istemler, soru üretimi ve fronte
   5. Yol haritasında "Kör uzman değerlendirmesi" "Kör insan değerlendirmesi" oldu.
 - **Nasıl doğrulandı:** yalnızca belgeler değişti; `pytest` geçti (725 test).
 - **Bilinen sınırlar:** puanlamanın yapıldığı metin dosyaları saklanmadığı için aktarmanın doğruluğu doğrulanamıyor; ham veri kuralları ve dosya biçimi denetimi henüz yapılmadı.
+
+## 2026-12-12: Deneme raporuna cevaplanabilirlik çapraz tablosu
+- **Ne yapıldı:** `backend/evaluation/trial_report.py` içine `answerable_crosstab` eklendi. Bloom tablosuyla aynı biçimde, cevaplanabilirlik (1–5) için 5×5 çapraz tablo üretiyor (satır A, sütun B; yalnızca iki tarafta da puanı geçerli sorular). Ayrışan soru sayısını ve en sık ayrışan üç puan çiftini de veriyor. Raporda "Bloom düzeyinde ayrışmanın yönü" bölümünün arkasına "Cevaplanabilirlikte ayrışmanın yönü" bölümü, ek Excel dosyasına "Cevaplanabilirlik çapraz tablo" sayfası eklendi (Excel sayfa adı en çok 31 karakter olabildiği için "tablosu" değil). Deneme raporu yeniden üretilip `docs/bulgular/degerlendirme-denemesi-2/deneme-raporu.md` güncellendi.
+- **Neden:** Hafta-7 belgesindeki yorum paragrafı "Cevaplanabilirlik çapraz tablosu"nu kaynak gösteriyordu, ama deneme raporunda bu tablo yoktu.
+- **Nasıl doğrulandı:**
+  - `tests/test_trial_report.py` dosyasına 2 test eklendi: elle yazılmış etiketlerle köşegen, ayrışma sayısı, en sık çift ve geçersiz (None) puanın sayılmadığı; raporda yeni başlığın yeri.
+  - Rapor ilk üretimdeki dosyalarla yeniden üretildi (B için S005 düzeltmesinden sonraki dosya, SHA-256 `7150827b…d3e8`), aynı süre bilgileriyle, depo dışındaki bir klasöre.
+  - Yeni tablo, iki dosyadan önceden elle yapılan hesapla birebir aynı: ayrışan soru 28; en sık çift 4 ↔ 5, 12 soru (A 4 / B 5: 3; A 5 / B 4: 9).
+  - Depodaki raporla karşılaştırmada 20 satır eklendi, hiçbir satır silinmedi ya da değişmedi: var olan sayılar (uyum, kappa, AC1, Bloom tablosu, maddeler, kabul edilebilirlik, süre) aynı.
+  - Kopyalamadan önce gizli bilgi ve yerel dosya yolu için tarandı.
+  - `pytest` geçti.
+- **Bilinen sınırlar:** Puanlama süresi dizileri depoda yazılı değildi; değerlendiricilerin depo dışındaki süre notlarından alındı (toplamlar rapordakiyle aynı).

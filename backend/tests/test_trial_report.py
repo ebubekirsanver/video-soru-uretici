@@ -121,6 +121,41 @@ def test_bloom_crosstab_and_confused_pairs(files):
     assert "- Anlama ↔ Uygulama: 3 soru" in report
 
 
+def test_answerable_crosstab_hand_labels():
+    # Elle: köşegende 1-1 (1), 4-4 (2), 5-5 (1); ayrışma 4/5 (A 4 B 5: 1, A 5 B 4: 2), 2/3 (A 2 B 3: 1);
+    # q8'de A geçersiz (None), q9 yalnızca A'da: ikisi de sayılmaz
+    pairs = {"q1": (1, 1), "q2": (4, 4), "q3": (4, 4), "q4": (5, 5), "q5": (4, 5), "q6": (5, 4), "q7": (5, 4),
+             "q8": (None, 3), "q10": (2, 3)}
+    a = {i: tr.Label(answerable=x) for i, (x, _) in pairs.items()}
+    b = {i: tr.Label(answerable=y) for i, (_, y) in pairs.items()}
+    a["q9"] = tr.Label(answerable=2)
+    ids = sorted([*pairs, "q9"])
+    result = tr.answerable_crosstab(a, b, ids)
+    m = result["matrix"]
+    assert [m[x][x] for x in tr.ANSWERABLE_SCORES] == [1, 0, 0, 2, 1]
+    assert m[4][5] == 1 and m[5][4] == 2 and m[2][3] == 1
+    assert sum(sum(r.values()) for r in m.values()) == 8  # q8 ve q9 sayılmadı
+    assert sum(m[x][3] for x in tr.ANSWERABLE_SCORES) == 1  # q8'deki B=3 tabloya girmedi
+    assert result["disagreements"] == 4
+    assert [(p["scores"], p["count"], p["a_b"], p["b_a"]) for p in result["all_pairs"]] == [((4, 5), 3, 1, 2), ((2, 3), 1, 1, 0)]
+    assert result["confused"] == result["all_pairs"][:tr.CONFUSED_PAIRS]
+
+
+def test_answerable_section_in_report(files):
+    tmp_path, a, b, key = files
+    result = tr.build(a, b, key)
+    # Fixture: S05 (A 1 / B 4) ve S08 (A 4 / B 1) ayrışıyor
+    assert result["answerable"]["disagreements"] == 2
+    assert result["answerable"]["matrix"][4][4] == 5 and result["answerable"]["matrix"][1][1] == 1
+    report = tr.render(result)
+    assert "### Cevaplanabilirlikte ayrışmanın yönü" in report
+    # Bloom bölümünün hemen arkasında, yazım maddeleri bölümünden önce
+    assert report.index("### Bloom düzeyinde ayrışmanın yönü") < report.index("### Cevaplanabilirlikte ayrışmanın yönü") \
+        < report.index("## Yazım maddeleri bazında ayrışma")
+    assert "| A \\ B | 1 | 2 | 3 | 4 | 5 |" in report
+    assert "Ayrışan soru: 2." in report and "- 1 ↔ 4: 2 soru (A 1 / B 4: 1; A 4 / B 1: 1)" in report
+
+
 def test_flaw_counts_include_key_wrong(files):
     tmp_path, a, b, key = files
     flaws = tr.build(a, b, key)["flaws"]
@@ -222,7 +257,8 @@ def test_report_and_appendix_hide_condition_and_target(files):
     for text in [report, *cells]:
         assert "rag" not in text and "full" not in text
         assert "hedef" not in text.lower() and "bloom_target" not in text
-    assert wb.sheetnames == ["Madde bazında ayrışma", "Bloom çapraz tablosu", "Anlaşmazlıklar", tr.CORRECTIONS_TITLE]
+    assert wb.sheetnames == ["Madde bazında ayrışma", "Bloom çapraz tablosu", "Cevaplanabilirlik çapraz tablo",
+                             "Anlaşmazlıklar", tr.CORRECTIONS_TITLE]
     disagreement_rows = list(wb["Anlaşmazlıklar"].iter_rows(values_only=True))
     assert disagreement_rows[0] == (COL_ID, COL_QUESTION, "Alan", "Değerlendirici A", "Değerlendirici B")
     assert ("S02", "S02 sorusu nedir?", "Bloom düzeyi", AN, UY) in disagreement_rows  # ekte kimlik ve soru metni var
