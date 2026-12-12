@@ -1239,3 +1239,8 @@ RAG koşulunun (AS1) altyapısı kuruldu. API, istemler, soru üretimi ve fronte
 - **Ne yapıldı:** `docs/yonerge-v2-notlari.md` oluşturuldu: yönergenin 2. sürümünde ele alınacak belirsizlikler (proje öğrencisinin okumasından dört madde, deneme etiketlemesinden dört madde, bekleyen yazılı tartışma notları). `docs/yol-haritasi.md`'de "Yönergenin puanlayıcı gözüyle okunması" maddesi yapıldı olarak güncellendi ve bu dosyaya bağlandı.
 - **Nasıl doğrulandı:** yalnızca belgeler değişti, kod değişmedi; `pytest` geçti.
 - **Bilinen sınırlar:** yazılı tartışmanın (teslim 16 Aralık 2026) "Yönerge için not" sütunu ve gerekçeleri 16 Aralık'tan sonra eklenecek.
+
+## 2026-12-12: Yazılı tartışmanın sonuçları
+- **Ne yapıldı:** Deneme README'sine (`docs/bulgular/degerlendirme-denemesi-2/README.md`) "Yazılı tartışmanın sonuçları (2026-12-12)" bölümü eklendi: 24 anlaşmazlığın ortak kararları, tartışma listesinin araçla yazıya döküldüğü notu ve teslim alınan üç dosyanın SHA-256 özetleri (dosyalar depo dışında). README'nin tarih paragrafında tartışmanın 12 Aralık 2026'da teslim edildiği yazıldı. `docs/yonerge-v2-notlari.md`'de 4. not tartışmanın kararıyla güncellendi; "C. Bekleyen" bölümü "C. Yazılı tartışmadan gelen öneriler (2026-12-12)" oldu (9–15 arası yedi öneri).
+- **Nasıl doğrulandı:** yalnızca belgeler değişti, kod değişmedi; `pytest` geçti.
+- **Bilinen sınırlar:** ortak kararlar ve yönerge notları değerlendiricilerce bir yapay zekâ aracıyla yazıya döküldü; bu yüzden yönerge v2'ye doğrudan değil, öneri olarak alındı.

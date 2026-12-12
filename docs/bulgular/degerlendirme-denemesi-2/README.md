@@ -2,7 +2,7 @@
 
 Deneme etiketlemesi için üretilen değerlendirici dosyaları. Pilot 2'nin `questions-v3` sonuçlarından (6 video × 2 koşul) "anahtar yanlış" (A) kuralıyla ve değerlendirme yönergesinin metniyle yeniden üretildi (2026-11-25).
 
-Dosyalar ve yönerge 30 Kasım 2026'da, açılış görüşmesiyle birlikte WhatsApp üzerinden değerlendiricilere ayrı ayrı iletildi; teslim en geç 10 Aralık 2026; anlaşmazlıkların tartışması yazılı olarak yapılıyor: en öğretici 24 anlaşmazlık, iki değerlendiricinin gerekçelerini ve ortak kararlarını yazacağı bir listeyle 3 Aralık 2026'da kendilerine iletildi (teslim 16 Aralık 2026); ortak kararı değerlendiriciler verir, proje öğrencisi puan vermez. Değerlendiriciler puanlamayı 1–2 Aralık 2026'da tamamlayıp dosyalarını teslim etti.
+Dosyalar ve yönerge 30 Kasım 2026'da, açılış görüşmesiyle birlikte WhatsApp üzerinden değerlendiricilere ayrı ayrı iletildi; teslim en geç 10 Aralık 2026; anlaşmazlıkların tartışması yazılı olarak yapıldı: en öğretici 24 anlaşmazlık, iki değerlendiricinin gerekçelerini ve ortak kararlarını yazacağı bir listeyle 3 Aralık 2026'da kendilerine iletildi ve 12 Aralık 2026'da teslim edildi; ortak kararı değerlendiriciler verir, proje öğrencisi puan vermez. Değerlendiriciler puanlamayı 1–2 Aralık 2026'da tamamlayıp dosyalarını teslim etti.
 
 ### Teslim edilen dosyaların kaynağı
 
@@ -16,6 +16,23 @@ Ana deneyde bu durum tekrarlanmayacak: değerlendiriciler puanlamayı dağıtıl
 ### Yazılı tartışmaya giden 24 anlaşmazlığın seçimi
 
 Listeye şu sorular alındı (bir soru birden çok ölçütten gelebilir): Bloom düzeyinde ayrışan 12 sorunun tamamı, "anahtar yanlış" işaretinde ayrışan 5 sorunun tamamı, cevaplanabilirlikte en az 2 puan fark olan 7 soru ve madde 4'te (en uzun seçenek doğru) ayrışan 5 soru. Bir puanlık cevaplanabilirlik farkları ile madde 1 ve 2'deki ayrışmalar listeye alınmadı; bunlar yönergenin 2. sürümünde örneklerle ele alınacak. Deneme ana deneye girmediği için seçim yapıldı; ana deneyde bütün anlaşmazlıklar tartışılacak.
+
+### Yazılı tartışmanın sonuçları (2026-12-12)
+
+24 anlaşmazlığın hepsinde ortak karar verildi; "anlaşılamadı" yok.
+
+- Bloom düzeyi (12 soru): 10 Hatırlama, 2 Anlama (S005, S043). Olumsuz köklü beş sorunun (S003, S010, S011, S031, S049) hepsi Hatırlama.
+- Anahtar yanlış (5 soru): yalnız S032'de anahtar yanlış. S017, S023, S061'de anahtar doğru, cevaplanabilirlik 3 (kökte tanıma hatası, sorulan nokta videoyla uyuşuyor). S066'da anahtar doğru, madde 18 var.
+- Madde 4 (5 soru): S020 ve S042'de var; S006, S013, S041'de yok.
+- Cevaplanabilirlik: S011 → 4; S056, S060 → 3.
+
+Değerlendiriciler tartışma listesini doldururken bir yapay zekâ aracı kullanmıştır. Gerekçeler değerlendiricilerin kendi cümleleriyle yazılmış; ortak kararlar ve yönerge notları araçla yazıya dökülmüştür. Değerlendiriciler kararların kendilerine ait olduğunu bildirmiştir. Bu nedenle ortak kararlar ve değerlendiricilerin yönerge notları yönergenin 2. sürümüne doğrudan değil, öneri olarak alınacaktır.
+
+Teslim alınan tartışma listesi dosyaları (SHA-256, depo dışında saklanıyor):
+
+- `bfdc7419604cbcbc4991244831abc95e89584d3562c1018520b327560deddcb3`
+- `16ce9a802a52251811802e58dc123831d8bd49e295e242e0589f88125d01e7e8`
+- `eabbe41708396cc7fb7fae08dc0d0a638717ab821e5d428f6ed616074257b001` (analizde kullanılan)
 
 ### Dosya bilgileri
 
