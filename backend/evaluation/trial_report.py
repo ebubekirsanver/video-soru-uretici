@@ -9,6 +9,8 @@ yeniden kullanır; onlara ek olarak şunları verir:
 - Bloom düzeyinde 6×6 çapraz tablo (satır A, sütun B) ve en sık karışan üç düzey çifti,
 - cevaplanabilirlikte (1-5) 5×5 çapraz tablo (satır A, sütun B), ayrışan soru sayısı ve en sık
   ayrışan üç puan çifti (2026-12-12),
+- --ortak-bloom verilirse (yazılı tartışma bittikten sonra, 2026-12-12) hedef düzey × uzlaşılan düzey
+  matrisi ve hedefe uyum özeti (bkz. target_comparison),
 - yazım maddeleri (1-19 ve A) bazında yalnız A / yalnız B / ikisi birlikte sayıları,
 - birincil (A kuralıyla) ve ek (yalnızca 19 madde) kabul edilebilirlik,
 - puanlama süresi (--sure-a / --sure-b),
@@ -16,7 +18,8 @@ yeniden kullanır; onlara ek olarak şunları verir:
   B = 2000, tohum 20261202; kappa birincildir).
 
 Raporda koşul ve modelin hedeflediği Bloom düzeyi yoktur (tartışma kör
-yapılır; agreement.py'deki kuralla aynı). deneme-raporu.md soru metni ve kimlik içermez;
+yapılır; agreement.py'deki kuralla aynı). Tek istisna --ortak-bloom ile eklenen hedef düzey bölümüdür:
+yalnızca tartışma bittikten sonra kullanılır ve koşul bilgisi orada da yoktur. deneme-raporu.md soru metni ve kimlik içermez;
 deneme-raporu-ek.xlsx anlaşmazlıklarda soru kimliği ve metni içerir. Bu yüzden --cikti
 depo dışında olmalıdır; özet rapor depoya sonra elle konur.
 
@@ -26,10 +29,15 @@ yarısını geçmiştir.
 
 Çalıştırma (backend klasöründen):
     python -m evaluation.trial_report --a <A.xlsx> --b <B.xlsx> --anahtar <anahtar.json> --cikti <depo-dışı-klasör> \\
-        [--sure-a "<oturumlar>"] [--sure-b "<oturumlar>"]
+        [--sure-a "<oturumlar>"] [--sure-b "<oturumlar>"] [--ortak-bloom <ortak-bloom.json>]
+
+ortak-bloom.json (depo dışında): {"bloom": {"<kimlik>": "<düzey>", ...}}; kimlikler, Bloom'da iki
+değerlendiricinin ayrıştığı sorularla tam olarak aynı olmalıdır.
 """
 
 import argparse
+import hashlib
+import json
 import re
 from pathlib import Path
 
@@ -68,6 +76,11 @@ AC1_SENTENCE = ("Ham uyumu yüksek ama kappası düşük bir ölçütte AC1 de v
 CORRECTIONS_TITLE = "Düzeltilmesi gereken hücreler"
 CANDIDATE_COUNT = 5  # "yönerge 2. sürümünde netleştirilecek adaylar"
 CONFUSED_PAIRS = 3
+UNPRODUCED_COLUMN = "Üretilemedi"  # analysis.py'deki sütun adıyla aynı
+UPPER_TARGETS = BLOOM_LEVELS[2:]  # Uygulama, Çözümleme, Değerlendirme, Yaratma
+LOWER_LEVELS = BLOOM_LEVELS[:2]  # Hatırlama, Anlama
+TARGET_TITLE = "Hedef düzey ile uzlaşılan düzey"
+TARGET_SHEET = "Hedef ve uzlaşılan düzey"  # Excel sayfa adı en çok 31 karakter
 ANSWERABLE_SCORES = [1, 2, 3, 4, 5]  # cevaplanabilirlik ölçeği (labels.py: 1-5 arası tam sayı)
 SESSION_RE = re.compile(r"(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})\s*/\s*(\d+)")
 SESSION_FORMAT = "SS:DD-SS:DD/soru sayısı, oturumlar noktalı virgülle (ör. 14:00-15:10/35; 20:30-21:25/34)"
@@ -209,6 +222,76 @@ def answerable_crosstab(a: dict[str, Label], b: dict[str, Label], ids: list[str]
     return {"matrix": matrix, "disagreements": disagreements, "confused": pairs[:CONFUSED_PAIRS], "all_pairs": pairs}
 
 
+def load_joint_bloom(path: Path) -> tuple[dict[str, str], str]:
+    """Yazılı tartışmadaki ortak Bloom kararları ve dosyanın SHA-256 özeti.
+
+    Dosya depo içindeyse InsideRepoError (kimlik ve karar içerir); biçim bozuksa ya da düzey adı
+    geçersizse TrialReportError.
+    """
+    check_outside_repo(path, "Ortak Bloom kararları dosyası (--ortak-bloom)",
+                       "dosyada soru kimlikleri ve kararlar var. Depo dışında bir dosya verin")
+    raw = Path(path).read_bytes()
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise TrialReportError(f"Ortak Bloom kararları dosyası okunamadı: {exc}") from exc
+    decisions = data.get("bloom") if isinstance(data, dict) else None
+    if not isinstance(decisions, dict):
+        raise TrialReportError("Ortak Bloom kararları dosyasında \"bloom\" sözlüğü yok.")
+    wrong = sorted(i for i, level in decisions.items() if level not in BLOOM_LEVELS)
+    if wrong:
+        raise TrialReportError(f"Ortak Bloom kararlarında geçersiz düzey adı: {', '.join(wrong)}.")
+    return {str(i): level for i, level in decisions.items()}, hashlib.sha256(raw).hexdigest()
+
+
+def agreed_bloom(a: dict[str, Label], b: dict[str, Label], ids: list[str], decisions: dict[str, str]) -> dict[str, str]:
+    """Uzlaşılan düzey: iki değerlendirici aynıysa o düzey, ayrıştıysa ortak karar.
+
+    Ortak kararların kimlikleri, Bloom'da ayrışan sorularla tam olarak aynı olmalı; değilse ya da
+    bir soruda iki taraftan birinin Bloom hücresi geçersizse TrialReportError (tahmin edilmez).
+    """
+    invalid = [i for i in ids if a.get(i) is None or b.get(i) is None or a[i].bloom is None or b[i].bloom is None]
+    if invalid:
+        raise TrialReportError(f"Bloom düzeyi bir değerlendiricide geçersiz ya da eksik: {', '.join(invalid)}; "
+                               "uzlaşılan düzey belirlenemiyor.")
+    split = {i for i in ids if a[i].bloom != b[i].bloom}
+    missing, extra = sorted(split - set(decisions)), sorted(set(decisions) - split)
+    if missing or extra:
+        parts = ([f"ortak kararı olmayan ayrışan soru: {', '.join(missing)}"] if missing else []) + \
+                ([f"ayrışmayan ya da anahtarda olmayan kimlik: {', '.join(extra)}"] if extra else [])
+        raise TrialReportError("Ortak Bloom kararları ayrışan sorularla uyuşmuyor (" + "; ".join(parts) + ").")
+    return {i: decisions[i] if i in split else a[i].bloom for i in ids}
+
+
+def target_comparison(key: dict, agreed: dict[str, str], decided: int, sha256: str, alpha: float) -> dict:
+    """Hedef (anahtardaki bloom_target) × uzlaşılan düzey; koşul bilgisi kullanılmaz.
+
+    Hedefe uyum iki paydayla: üretilen sorular ve bütün konular (üretilemeyen konu uyumsuz sayılır;
+    AS2'deki birincil kural, analysis.as2). Düşük / aynı / yüksek: BLOOM_LEVELS sırasına göre,
+    yalnızca üretilen sorularda.
+    """
+    unproduced = key.get("unproduced", [])
+    matrix = {t: {g: 0 for g in [*BLOOM_LEVELS, UNPRODUCED_COLUMN]} for t in BLOOM_LEVELS}
+    order = {level: n for n, level in enumerate(BLOOM_LEVELS)}
+    hits = lower = higher = upper_total = upper_low = 0
+    for item_id, level in agreed.items():
+        target = key["questions"][item_id]["bloom_target"]
+        matrix[target][level] += 1
+        hits += level == target
+        lower += order[level] < order[target]
+        higher += order[level] > order[target]
+        if target in UPPER_TARGETS:
+            upper_total += 1
+            upper_low += level in LOWER_LEVELS
+    for info in unproduced:
+        matrix[info["bloom_target"]][UNPRODUCED_COLUMN] += 1
+    produced = len(agreed)
+    return {"sha256": sha256, "decided": decided, "matrix": matrix, "unproduced": len(unproduced),
+            "produced": wilson(hits, produced, alpha), "all_topics": wilson(hits, produced + len(unproduced), alpha),
+            "upper_total": upper_total, "upper_to_lower": upper_low,
+            "lower": lower, "same": hits, "higher": higher}
+
+
 def flaw_disagreement(a: dict[str, Label], b: dict[str, Label], ids: list[str]) -> dict:
     """1-19 ve A için yalnız A / yalnız B / ikisi birlikte. Yalnızca iki tarafta da "Hatalı maddeler"i geçerli sorular."""
     names = flaw_names()  # Türkçe adlar (yönerge, Bölüm 4); A için common.KEY_WRONG_NAME
@@ -276,8 +359,12 @@ def question_texts(path: Path) -> dict[str, str]:
 
 
 def build(a_path: Path, b_path: Path, key_path: Path, alpha: float = DEFAULT_ALPHA,
-          sure_a: str | None = None, sure_b: str | None = None) -> dict:
-    """Bütün sonuçlar. Süre biçimi hatalıysa hiçbir şey hesaplanmadan TrialReportError."""
+          sure_a: str | None = None, sure_b: str | None = None, joint_bloom: Path | None = None) -> dict:
+    """Bütün sonuçlar. Süre biçimi hatalıysa hiçbir şey hesaplanmadan TrialReportError.
+
+    joint_bloom (--ortak-bloom) verilirse sonuçta "target" (hedef × uzlaşılan düzey) de olur.
+    """
+    decisions = load_joint_bloom(joint_bloom) if joint_bloom is not None else None
     key = load_key(key_path)
     ids = sorted(key["questions"])
     times = {}
@@ -291,6 +378,10 @@ def build(a_path: Path, b_path: Path, key_path: Path, alpha: float = DEFAULT_ALP
     plain = [{"field": r["field"], "weighted": False} for r in rows]
     rows = [{**r, "ac1": item} for r, item in zip(rows, ac1_rows(plain, a, b, ids, alpha=alpha))]
     timings = {rater: timing(sessions, len(ids)) for rater, sessions in times.items()}
+    target = None
+    if decisions is not None:
+        joint, sha256 = decisions
+        target = target_comparison(key, agreed_bloom(a, b, ids, joint), len(joint), sha256, alpha)
     return {
         "alpha": alpha,
         "question_count": len(ids),
@@ -303,6 +394,7 @@ def build(a_path: Path, b_path: Path, key_path: Path, alpha: float = DEFAULT_ALP
         "acceptability": acceptability(a, b, ids, alpha),
         "timing": timings,
         "disagreements": disagreements(a, b, ids),
+        "target": target,  # --ortak-bloom verilmediyse None
     }
 
 
@@ -365,6 +457,8 @@ def render(result: dict) -> str:
     lines += ["", f"Ayrışan soru: {answer['disagreements']}.", "", "En sık ayrışan puan çiftleri:", ""]
     lines += [f"- {p['scores'][0]} ↔ {p['scores'][1]}: {p['count']} soru (A {p['scores'][0]} / B {p['scores'][1]}: {p['a_b']}; "
               f"A {p['scores'][1]} / B {p['scores'][0]}: {p['b_a']})" for p in answer["confused"]] or ["- Ayrışan çift yok."]
+    if result.get("target"):
+        lines += _target_section(result["target"], level)
     flaws = result["flaws"]
     lines += ["", "## Yazım maddeleri bazında ayrışma", "",
               f"İki değerlendiricinin de \"Hatalı maddeler\" hücresi geçerli olan soru: {flaws['compared']}. "
@@ -397,6 +491,32 @@ def render(result: dict) -> str:
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
+def _rate(w: dict, level: int) -> str:
+    return f"{w['k']} / {w['n']} ({num(w['rate'])}; %{level} GA (Wilson) {interval(w['ci_low'], w['ci_high'])})"
+
+
+def _target_section(target: dict, level: int) -> list[str]:
+    """Hedef düzey ile uzlaşılan düzey bölümü (yalnızca --ortak-bloom ile). Koşul bilgisi yoktur."""
+    lines = ["", f"## {TARGET_TITLE}", "",
+             "Bu bölüm yazılı tartışma bittikten sonra eklenmiştir; raporun başındaki, modelin istediği Bloom düzeyinin "
+             "yer almadığı notu tartışmadan önceki bölümler içindir.", "",
+             "Satır anahtardaki hedef Bloom düzeyi, sütun uzlaşılan düzeydir. Uzlaşılan düzey: iki değerlendirici aynı "
+             f"düzeyi verdiyse o düzey; ayrıştıysa yazılı tartışmadaki ortak karar ({target['decided']} soru). "
+             f"\"{UNPRODUCED_COLUMN}\": soru üretilemeyen konu. Ortak kararlar dosyasının SHA-256 özeti: `{target['sha256']}`.", ""]
+    columns = [*BLOOM_LEVELS, UNPRODUCED_COLUMN]
+    lines += table(["Hedef \\ Uzlaşılan", *columns], [[t, *(target["matrix"][t][g] for g in columns)] for t in BLOOM_LEVELS])
+    produced = target["produced"]["n"]
+    lines += ["", "Özet:", "",
+              f"- Hedefe uyan soru, üretilen sorular içinde: {_rate(target['produced'], level)}.",
+              f"- Hedefe uyan soru, bütün konular içinde (üretilemeyen konu uyumsuz sayılır; AS2'deki birincil kural): "
+              f"{_rate(target['all_topics'], level)}.",
+              f"- Hedefi {', '.join(UPPER_TARGETS[:-1])} ya da {UPPER_TARGETS[-1]} olan soru: {target['upper_total']}; "
+              f"bunlardan uzlaşılan düzeyi {LOWER_LEVELS[0]} ya da {LOWER_LEVELS[1]} olan: {target['upper_to_lower']}.",
+              f"- Uzlaşılan düzey hedeften düşük: {target['lower']}, aynı: {target['same']}, yüksek: {target['higher']} "
+              f"(üretilen {produced} soru; düzey sırası {' < '.join(BLOOM_LEVELS)})."]
+    return lines
+
+
 def _sheet(wb: Workbook, title: str, headers: list[str], rows: list[list], widths: dict | None = None) -> None:
     sheet = wb.create_sheet(title)
     sheet.append(headers)
@@ -424,6 +544,11 @@ def write_appendix(path: Path, result: dict, a_path: Path) -> None:
     # Excel sayfa adı en çok 31 karakter olabildiği için "tablosu" değil "tablo"
     _sheet(wb, "Cevaplanabilirlik çapraz tablo", ["A \\ B", *ANSWERABLE_SCORES],
            [[x, *(answer[x][y] for y in ANSWERABLE_SCORES)] for x in ANSWERABLE_SCORES])
+    if result.get("target"):
+        columns = [*BLOOM_LEVELS, UNPRODUCED_COLUMN]
+        target = result["target"]["matrix"]
+        _sheet(wb, TARGET_SHEET, ["Hedef \\ Uzlaşılan", *columns], [[t, *(target[t][g] for g in columns)] for t in BLOOM_LEVELS],
+               {"A": 16})
     texts = question_texts(a_path)
     _sheet(wb, "Anlaşmazlıklar", [COL_ID, COL_QUESTION, "Alan", "Değerlendirici A", "Değerlendirici B"],
            [[d["id"], texts.get(d["id"], ""), d["field"], d["a"], d["b"]] for d in result["disagreements"]],
@@ -441,12 +566,12 @@ def write_appendix(path: Path, result: dict, a_path: Path) -> None:
 
 
 def run(a_path: Path, b_path: Path, key_path: Path, out_dir: Path, alpha: float = DEFAULT_ALPHA,
-        sure_a: str | None = None, sure_b: str | None = None) -> dict:
+        sure_a: str | None = None, sure_b: str | None = None, joint_bloom: Path | None = None) -> dict:
     # Ek dosyada soru metinleri ve kimlikler var: depo içine yazılmaz (hiçbir şey oluşturulmadan denetlenir)
     check_outside_repo(out_dir, "Deneme raporu klasörü (--cikti)",
                        "rapor ekinde soru metinleri ve kimlikler var; özet rapor depoya sonra elle konur. "
                        "Depo dışında bir klasör verin")
-    result = build(a_path, b_path, key_path, alpha, sure_a, sure_b)
+    result = build(a_path, b_path, key_path, alpha, sure_a, sure_b, joint_bloom)
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / REPORT_FILE).write_text(render(result), encoding="utf-8")
@@ -463,9 +588,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--sure-a", help=f"A'nın oturumları: {SESSION_FORMAT}")
     parser.add_argument("--sure-b", help=f"B'nin oturumları: {SESSION_FORMAT}")
     parser.add_argument("--alfa", type=float, default=DEFAULT_ALPHA)
+    parser.add_argument("--ortak-bloom", type=Path,
+                        help="Yazılı tartışmadaki ortak Bloom kararları (JSON, depo dışında); verilirse hedef düzey bölümü eklenir")
     args = parser.parse_args(argv)
     try:
-        result = run(args.a, args.b, args.anahtar, args.cikti, args.alfa, args.sure_a, args.sure_b)
+        result = run(args.a, args.b, args.anahtar, args.cikti, args.alfa, args.sure_a, args.sure_b, args.ortak_bloom)
     except (TrialReportError, InsideRepoError) as exc:
         print(f"Hata: {exc}")
         return 1

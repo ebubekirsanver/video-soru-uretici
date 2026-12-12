@@ -359,3 +359,110 @@ def test_agreement_old_values_unchanged_and_ac1_rows(files):
     assert "| — | — |" in report and "Gwet (2008)" in report
     # AC1 yoksa rapor eskisi gibi
     assert "AC1" not in agreement.render_report(kappas, [], [], 0.05)
+
+
+# --- Hedef düzey ile uzlaşılan düzey (--ortak-bloom, 2026-12-12) ---------------------------------
+# Fixture'da Bloom'da ayrışan sorular: S02 (An/Uy), S03 (An/Uy), S05 (Uy/An), S06 (Co/De).
+JOINT = {"S02": AN, "S03": H, "S05": UY, "S06": CO}
+TARGETS = {"S01": UY, "S02": AN, "S03": CO, "S04": H, "S05": UY, "S06": DE, "S07": DE, "S08": YA}
+
+
+@pytest.fixture
+def target_files(files):
+    tmp_path, a, b, _ = files
+    key = {"questions": {i: {"video_id": "v", "condition": "rag" if n % 2 else "full", "bloom_target": TARGETS[i]}
+                         for n, i in enumerate(IDS)},
+           "unproduced": [{"video_id": "v", "condition": "rag", "bloom_target": H, "outcome": "invalid"},
+                          {"video_id": "v", "condition": "full", "bloom_target": YA, "outcome": "invalid"}]}
+    key_path = tmp_path / "anahtar-hedef.json"
+    key_path.write_text(json.dumps(key), encoding="utf-8")
+    return tmp_path, a, b, key_path
+
+
+def joint_file(tmp_path, decisions, name="ortak-bloom.json"):
+    path = tmp_path / name
+    path.write_text(json.dumps({"kaynak": "deneme", "bloom": decisions}, ensure_ascii=False), encoding="utf-8")
+    return path
+
+
+def test_agreed_level_and_target_summary(target_files):
+    tmp_path, a, b, key = target_files
+    joint = joint_file(tmp_path, JOINT)
+    labels_a, _ = read_labels(a, IDS)
+    labels_b, _ = read_labels(b, IDS)
+    agreed = tr.agreed_bloom(labels_a, labels_b, IDS, JOINT)
+    # Aynıysa değerlendiricilerin düzeyi, ayrıştıysa ortak karar
+    assert agreed == {"S01": H, "S02": AN, "S03": H, "S04": AN, "S05": UY, "S06": CO, "S07": DE, "S08": YA}
+    target = tr.build(a, b, key, joint_bloom=joint)["target"]
+    m = target["matrix"]
+    assert m[UY][H] == 1 and m[AN][AN] == 1 and m[CO][H] == 1 and m[H][AN] == 1
+    assert m[UY][UY] == 1 and m[DE][CO] == 1 and m[DE][DE] == 1 and m[YA][YA] == 1
+    assert m[H][tr.UNPRODUCED_COLUMN] == 1 and m[YA][tr.UNPRODUCED_COLUMN] == 1
+    assert sum(sum(r.values()) for r in m.values()) == 10
+    # İki payda: üretilen 8 soru, bütün 10 konu (üretilemeyen uyumsuz)
+    assert (target["produced"]["k"], target["produced"]["n"]) == (4, 8)
+    assert (target["all_topics"]["k"], target["all_topics"]["n"]) == (4, 10)
+    # Üst düzey hedef (Uy, Ç, De, Ya): S01, S03, S05, S06, S07, S08 -> Hatırlama/Anlama: S01, S03
+    assert (target["upper_total"], target["upper_to_lower"]) == (6, 2)
+    assert (target["lower"], target["same"], target["higher"]) == (3, 4, 1)
+    assert target["decided"] == 4 and len(target["sha256"]) == 64
+
+
+@pytest.mark.parametrize("decisions, message", [
+    ({k: v for k, v in JOINT.items() if k != "S06"}, "ortak kararı olmayan ayrışan soru: S06"),
+    ({**JOINT, "S01": H}, "ayrışmayan ya da anahtarda olmayan kimlik: S01"),
+    ({**JOINT, "S99": H}, "ayrışmayan ya da anahtarda olmayan kimlik: S99"),
+    ({**JOINT, "S02": "Hatirlama"}, "geçersiz düzey adı: S02"),
+])
+def test_joint_bloom_ids_must_match(target_files, decisions, message):
+    tmp_path, a, b, key = target_files
+    with pytest.raises(tr.TrialReportError, match=message):
+        tr.build(a, b, key, joint_bloom=joint_file(tmp_path, decisions))
+
+
+def test_joint_bloom_inside_repo_refused(target_files, capsys):
+    tmp_path, a, b, key = target_files
+    with pytest.raises(InsideRepoError):
+        tr.load_joint_bloom(REPO_ROOT / "ortak-bloom.json")
+    code = tr.main(["--a", str(a), "--b", str(b), "--anahtar", str(key), "--cikti", str(tmp_path / "kotu"),
+                    "--ortak-bloom", str(REPO_ROOT / "ortak-bloom.json")])
+    assert code == 1 and "depo içinde olamaz" in capsys.readouterr().out
+    assert not (tmp_path / "kotu").exists()
+
+
+def test_report_without_joint_bloom_unchanged(target_files):
+    tmp_path, a, b, key = target_files
+    without = tr.build(a, b, key)
+    assert without["target"] is None
+    plain = tr.render(without)
+    assert tr.TARGET_TITLE not in plain
+    with_target = tr.build(a, b, key, joint_bloom=joint_file(tmp_path, JOINT))
+    full = tr.render(with_target)
+    section = "\n".join(tr._target_section(with_target["target"], 95))
+    # Yeni bölüm çıkarılınca rapor argümansız raporla birebir aynı
+    assert full.count(section) == 1 and full.replace("\n" + section, "") == plain
+    # Yer: cevaplanabilirlik bölümünün arkasında, yazım maddelerinden önce
+    assert full.index("### Cevaplanabilirlikte ayrışmanın yönü") < full.index(f"## {tr.TARGET_TITLE}") \
+        < full.index("## Yazım maddeleri bazında ayrışma")
+    assert "- Hedefe uyan soru, üretilen sorular içinde: 4 / 8" in full
+    assert "- Hedefe uyan soru, bütün konular içinde (üretilemeyen konu uyumsuz sayılır; AS2'deki birincil kural): 4 / 10" in full
+    assert "olan soru: 6; bunlardan uzlaşılan düzeyi Hatırlama ya da Anlama olan: 2." in full
+    assert "- Uzlaşılan düzey hedeften düşük: 3, aynı: 4, yüksek: 1" in full
+
+
+def test_target_section_and_sheet_have_no_condition(target_files):
+    tmp_path, a, b, key = target_files
+    tr.run(a, b, key, tmp_path / "rapor", joint_bloom=joint_file(tmp_path, JOINT))
+    report = (tmp_path / "rapor" / tr.REPORT_FILE).read_text(encoding="utf-8")
+    section = report[report.index(f"## {tr.TARGET_TITLE}"):report.index("## Yazım maddeleri bazında ayrışma")]
+    wb = load_workbook(tmp_path / "rapor" / tr.APPENDIX_FILE)
+    assert tr.TARGET_SHEET in wb.sheetnames and len(tr.TARGET_SHEET) <= 31
+    sheet = [str(c.value) for row in wb[tr.TARGET_SHEET].iter_rows() for c in row if c.value is not None]
+    for text in [section, *sheet]:
+        lowered = text.lower()
+        assert "rag" not in lowered and "full" not in lowered and "transkript" not in lowered and "koşul" not in lowered
+    # Rapor hâlâ koşulsuz (yalnızca yeni bölüm hedef düzey içerir)
+    assert "rag" not in report and "full" not in report
+    rows = list(wb[tr.TARGET_SHEET].iter_rows(values_only=True))
+    assert rows[0] == ("Hedef \\ Uzlaşılan", *BLOOM_LEVELS, tr.UNPRODUCED_COLUMN)
+    assert rows[3] == (UY, 1, 0, 1, 0, 0, 0, 0)

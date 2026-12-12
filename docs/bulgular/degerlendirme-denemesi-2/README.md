@@ -54,4 +54,6 @@ Transkriptler yerel önbellekten okundu; YouTube'a istek atılmadı.
 
 ## Deneme raporu
 
-[deneme-raporu.md](deneme-raporu.md): tartışmadan önceki etiketlerle `evaluation/trial_report.py` çıktısı (ölçüt bazında uyum, kappa ve AC1, en çok ayrışılan ölçüt, yazım maddeleri bazında ayrışma, kabul edilebilirlik, puanlama süresi). Soru metni, soru kimliği, koşul ve hedef Bloom düzeyi içermez; depoya kopyalanmadan önce gizli bilgi için tarandı. Soru kimliği ve metni içeren ek dosya (`deneme-raporu-ek.xlsx`) depo dışında kalır.
+[deneme-raporu.md](deneme-raporu.md): tartışmadan önceki etiketlerle `evaluation/trial_report.py` çıktısı (ölçüt bazında uyum, kappa ve AC1, en çok ayrışılan ölçüt, yazım maddeleri bazında ayrışma, kabul edilebilirlik, puanlama süresi). Soru metni, soru kimliği ve koşul bilgisi içermez; hedef Bloom düzeyi yalnızca "Hedef düzey ile uzlaşılan düzey" bölümünde, koşul ayrımı olmadan yer alır. Depoya kopyalanmadan önce gizli bilgi için tarandı. Soru kimliği ve metni içeren ek dosya (`deneme-raporu-ek.xlsx`) depo dışında kalır.
+
+2026-12-12'de rapora, yazılı tartışma bittikten sonra "Hedef düzey ile uzlaşılan düzey" bölümü eklendi (`--ortak-bloom`). Uzlaşılan düzey, iki değerlendirici aynı düzeyi verdiyse o düzey, Bloom'da ayrışan 12 soruda ise yazılı tartışmanın ortak kararıdır (`ortak-bloom.json`, depo dışında; SHA-256 `c535cab911208c20d665b5864ab864d160f107969762a7a770198ff8d4ae6bbe`).

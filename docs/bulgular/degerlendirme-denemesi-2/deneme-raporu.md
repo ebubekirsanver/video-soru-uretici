@@ -73,6 +73,28 @@ En sık ayrışan puan çiftleri:
 - 2 ↔ 3: 4 soru (A 2 / B 3: 4; A 3 / B 2: 0)
 - 3 ↔ 4: 4 soru (A 3 / B 4: 2; A 4 / B 3: 2)
 
+## Hedef düzey ile uzlaşılan düzey
+
+Bu bölüm yazılı tartışma bittikten sonra eklenmiştir; raporun başındaki, modelin istediği Bloom düzeyinin yer almadığı notu tartışmadan önceki bölümler içindir.
+
+Satır anahtardaki hedef Bloom düzeyi, sütun uzlaşılan düzeydir. Uzlaşılan düzey: iki değerlendirici aynı düzeyi verdiyse o düzey; ayrıştıysa yazılı tartışmadaki ortak karar (12 soru). "Üretilemedi": soru üretilemeyen konu. Ortak kararlar dosyasının SHA-256 özeti: `c535cab911208c20d665b5864ab864d160f107969762a7a770198ff8d4ae6bbe`.
+
+| Hedef \ Uzlaşılan | Hatırlama | Anlama | Uygulama | Çözümleme | Değerlendirme | Yaratma | Üretilemedi |
+|---|---|---|---|---|---|---|---|
+| Hatırlama | 12 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Anlama | 12 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Uygulama | 8 | 2 | 2 | 0 | 0 | 0 | 0 |
+| Çözümleme | 7 | 4 | 1 | 0 | 0 | 0 | 0 |
+| Değerlendirme | 8 | 4 | 0 | 0 | 0 | 0 | 0 |
+| Yaratma | 3 | 2 | 4 | 0 | 0 | 0 | 3 |
+
+Özet:
+
+- Hedefe uyan soru, üretilen sorular içinde: 14 / 69 (0,203; %95 GA (Wilson) [0,125; 0,312]).
+- Hedefe uyan soru, bütün konular içinde (üretilemeyen konu uyumsuz sayılır; AS2'deki birincil kural): 14 / 72 (0,194; %95 GA (Wilson) [0,120; 0,300]).
+- Hedefi Uygulama, Çözümleme, Değerlendirme ya da Yaratma olan soru: 45; bunlardan uzlaşılan düzeyi Hatırlama ya da Anlama olan: 38.
+- Uzlaşılan düzey hedeften düşük: 55, aynı: 14, yüksek: 0 (üretilen 69 soru; düzey sırası Hatırlama < Anlama < Uygulama < Çözümleme < Değerlendirme < Yaratma).
+
 ## Yazım maddeleri bazında ayrışma
 
 İki değerlendiricinin de "Hatalı maddeler" hücresi geçerli olan soru: 69. A = anahtar yanlış (Moore vd. listesinin maddesi değil). Ayrışma = yalnız değerlendirici A + yalnız değerlendirici B.

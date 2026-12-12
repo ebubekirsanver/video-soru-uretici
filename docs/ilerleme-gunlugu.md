@@ -1244,3 +1244,25 @@ RAG koşulunun (AS1) altyapısı kuruldu. API, istemler, soru üretimi ve fronte
 - **Ne yapıldı:** Deneme README'sine (`docs/bulgular/degerlendirme-denemesi-2/README.md`) "Yazılı tartışmanın sonuçları (2026-12-12)" bölümü eklendi: 24 anlaşmazlığın ortak kararları, tartışma listesinin araçla yazıya döküldüğü notu ve teslim alınan üç dosyanın SHA-256 özetleri (dosyalar depo dışında). README'nin tarih paragrafında tartışmanın 12 Aralık 2026'da teslim edildiği yazıldı. `docs/yonerge-v2-notlari.md`'de 4. not tartışmanın kararıyla güncellendi; "C. Bekleyen" bölümü "C. Yazılı tartışmadan gelen öneriler (2026-12-12)" oldu (9–15 arası yedi öneri).
 - **Nasıl doğrulandı:** yalnızca belgeler değişti, kod değişmedi; `pytest` geçti.
 - **Bilinen sınırlar:** ortak kararlar ve yönerge notları değerlendiricilerce bir yapay zekâ aracıyla yazıya döküldü; bu yüzden yönerge v2'ye doğrudan değil, öneri olarak alındı.
+
+## 2026-12-12: Deneme raporuna hedef düzey ile uzlaşılan düzey karşılaştırması
+- **Ne yapıldı:** `backend/evaluation/trial_report.py` içine isteğe bağlı `--ortak-bloom <json>` argümanı eklendi (dosya depo içindeyse reddedilir). Verilirse her soru için uzlaşılan Bloom düzeyi belirlenir: iki değerlendirici aynıysa o düzey, ayrıştıysa yazılı tartışmanın ortak kararı. Dosyadaki kimlikler ayrışan sorularla tam olarak aynı değilse ya da düzey adı geçersizse hata verilir. Raporda "Cevaplanabilirlikte ayrışmanın yönü"nün arkasına "Hedef düzey ile uzlaşılan düzey" bölümü eklenir:
+  - hedef × uzlaşılan düzey matrisi ("Üretilemedi" sütunuyla),
+  - hedefe uyum iki paydayla (üretilen sorular; bütün konular, üretilemeyen konu uyumsuz),
+  - üst düzey hedefli sorulardan Hatırlama/Anlama'da kalanlar,
+  - hedeften düşük / aynı / yüksek sayıları.
+
+  Ek Excel dosyasına "Hedef ve uzlaşılan düzey" sayfası eklenir. Bölümde koşul bilgisi yoktur; argüman verilmezse rapor eskisiyle aynıdır. Ortak kararlar `ortak-bloom.json` olarak depo dışındaki teslim klasörüne yazıldı. Deneme raporu yeniden üretildi; README'ye yeni bölüm için bir cümle ve dosyanın SHA-256 özeti eklendi.
+- **Neden:** Danışman denemenin asıl bulgusunun soruların çoğunun Hatırlama düzeyinde çıkması olduğunu söyledi; bunun soruların hedef düzeyleriyle karşılaştırılarak doğrulanması gerekiyordu. Yazılı tartışma bittiği için karşılaştırma artık körlemeyi bozmuyor.
+- **Nasıl doğrulandı:**
+  - `tests/test_trial_report.py`'ye 8 test eklendi (elle yazılmış anahtar ve etiketlerle):
+    - uzlaşılan düzeyin seçimi,
+    - eksik, fazla ve geçersiz kimlik ya da düzey adında hata,
+    - depo içindeki dosyanın reddi,
+    - matris, iki payda ve üst düzey sayısı,
+    - argümansız raporun değişmemesi,
+    - yeni bölümde ve Excel sayfasında koşul bilgisinin olmaması.
+  - Rapor Görev 28'deki dosyalar ve süre bilgileriyle, `--ortak-bloom` eklenerek depo dışında üretildi. Depodaki raporla karşılaştırmada yalnızca 22 satır eklendi, hiçbir satır silinmedi ya da değişmedi: var olan sayılar aynı. Matrisin her satırı 12 konu, toplam 72.
+  - Kopyalamadan önce gizli bilgi, yerel dosya yolu ve koşul bilgisi için tarandı.
+  - `pytest` geçti.
+- **Bilinen sınırlar:** Ortak kararlar değerlendiricilerce bir yapay zekâ aracıyla yazıya dökülmüş tartışma listesinden alındı (bkz. deneme README'si). Uzlaşılan düzey, ayrışmayan sorularda iki değerlendiricinin aynı verdiği düzeydir; bu sorular tartışılmadı.
