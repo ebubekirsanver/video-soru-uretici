@@ -1272,3 +1272,42 @@ RAG koşulunun (AS1) altyapısı kuruldu. API, istemler, soru üretimi ve fronte
 - **Neden:** Danışmanın Hafta-7 geri bildirimi. Deneme etiketlemesinde değerlendiriciler puanları ve tartışma listesini bir yapay zekâ aracıyla Excel'e aktarmıştı (bkz. `docs/bulgular/degerlendirme-denemesi-2/README.md`).
 - **Nasıl doğrulandı:** yalnızca belge değişti, kod değişmedi; `pytest` geçti.
 - **Bilinen sınırlar:** kuralları denetleyen kod (biçim denetimi, teslim kaydı, analizde özet karşılaştırması) henüz yok.
+
+## 2026-12-12: Teslim kaydı ve dosya biçimi denetimi
+- **Ne yapıldı:**
+  - Yeni modül `backend/evaluation/intake.py`. Üç komutu var:
+    - `dagit`: dağıtılan dosyanın SHA-256 özetini kaydeder.
+    - `teslim`: teslim alınan dosyanın özetini, dağıtılan dosyanın özetini ve biçim denetiminin uyarılarını kaydeder; uyarı varsa "dosya analize alınmaz" der.
+    - `goster`: kaydı tablo olarak gösterir.
+  - Kayıt depo dışında bir JSON dosyasıdır. Yalnızca satır eklenir; bozuksa üzerine yazılmaz.
+  - Biçim denetimi (`check_format`), teslim alınan dosyayı dağıtılanla karşılaştırır:
+    - sayfa adları ve sırası;
+    - doldurulan sütunlar dışındaki her hücre;
+    - dosyayı kaydeden program (Application değerinde openpyxl ya da LibreOffice geçiyorsa ya da değer boşsa uyarı).
+  - Türler: `puanlama`, `tartisma` (anlaşmazlık listesi) ve `ortak` (ortak etiket dosyası, değerlendirici AB).
+  - `verify_registered`, dosyanın kayıtta uyarısız bir teslim satırında bulunmasını şart koşar.
+  - `agreement`, `analysis`, `trial_report` ve `validity` isteğe bağlı `--teslim-kaydi` alıyor. Verilmezse eskisi gibi çalışıyorlar ve ekrana tek satırlık uyarı yazıyorlar.
+  - Anlaşmazlık listesine (`anlasmazliklar.xlsx`) "Gerekçe A", "Gerekçe B" ve "Yönerge için not" sütunları eklendi; hesaplar değişmedi.
+  - Belgeler güncellendi: `backend/evaluation/README.md` (kullanım ve sıra: dağıt → teslim → analiz), protokolde bir cümle, yol haritası.
+- **Neden:**
+  - Danışmanın Hafta-7 isteği: değerlendirici dosyalarını okurken Yönerge ve transkript sayfaları, sayfa adları ve satır sırası denetlensin; dağıtılan biçimden farklı dosya gelirse uyarı verilsin.
+  - Ana deney protokolündeki "Puanlama ve ham veri kuralları" (kural 1, 3, 4, 5, 6).
+- **Nasıl doğrulandı:**
+  - `tests/test_intake.py` dosyasında 24 test var:
+    - aynı dosya, silinmiş ya da adı değişmiş sayfa, değişen soru sırası ve metni;
+    - yalnızca doldurulan sütunlar değiştiğinde uyarı olmaması;
+    - openpyxl, LibreOffice ve boş Application değeri; Microsoft Excel ve Microsoft Macintosh Excel'in kabul edilmesi;
+    - anlaşmazlık listesi;
+    - kaydın yalnızca satır ekleyerek büyümesi, dağıtılmamış dosya, depo içi kayıt ve bozuk kayıt;
+    - `verify_registered`;
+    - betiklerin `--teslim-kaydi` olmadan çıktısının değişmemesi.
+  - `pytest` geçti (759 test).
+  - Deneme dosyalarında deneme çalıştırması yapıldı. Kayıt geçici klasörde tutuldu; dosyaların SHA-256 özetleri çalıştırmadan önce ve sonra aynı:
+    - Değerlendirici A'nın teslim dosyası: 10 uyarı. Sekiz eksik sayfa (Yönerge, Yazım maddeleri, altı transkript sayfası), bir fazla sayfa ("Yazım Hataları") ve Excel dışı program (Application = "Microsoft Excel Compatible / Openpyxl 3.1.5"). "Sorular" sayfasında hücre farkı çıkmadı.
+    - Değerlendirici B'nin dosyası (S005 düzeltmesinden sonraki hâli): 1 uyarı, Excel dışı program (aynı değer). Düzeltme proje öğrencisince openpyxl ile yapıldığı için bu uyarı değerlendiricinin teslim ettiği ilk dosya için değil, düzeltilmiş dosya için geçerlidir; ilk teslim dosyası klasörde yok.
+    - Deneme raporu değişmedi.
+- **Bilinen sınırlar:**
+  - Excel dışı program denetimi yalnızca Application değerine bakıyor: değeri "Microsoft Excel" olan ama başka bir araçla üretilmiş dosya yakalanmaz.
+  - Doldurulan sütunlarda değerlendiricinin yazdığı değerin kendisinin bir araçla üretilip üretilmediği anlaşılamaz.
+  - Sayfa başına en çok 10 hücre farkı ayrıntılı yazılır, kalanı sayıyla.
+  - Gerçek ana deney dosyalarıyla henüz çalıştırılmadı.

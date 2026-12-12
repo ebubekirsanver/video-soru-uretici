@@ -26,7 +26,10 @@ Yöntemler `evaluation/stats.py` başındadır. Eksik ya da geçersiz ortak etik
 sessizce geçilmez: raporda listelenir ve o ölçütün hesabından çıkar.
 
 Çalıştırma (backend klasöründen):
-    python -m evaluation.analysis --ortak <ortak.xlsx> --anahtar <anahtar.json> --cikti <klasör>
+    python -m evaluation.analysis --ortak <ortak.xlsx> --anahtar <anahtar.json> --cikti <klasör> [--teslim-kaydi <json>]
+
+--teslim-kaydi verilirse ortak etiket dosyası evaluation.intake.verify_registered ile (tür ortak) denetlenir;
+verilmezse ekrana tek satırlık uyarı yazılır, çıktılar değişmez.
 """
 
 import argparse
@@ -44,6 +47,7 @@ from evaluation.common import (
     table,
     write_json,
 )
+from evaluation.intake import IntakeError, check_inputs
 from evaluation.labels import Label, read_labels
 from evaluation.stats import mcnemar_exact, paired_difference, wilcoxon_signed_rank, wilson
 
@@ -432,13 +436,20 @@ def run(joint_path: Path, key_path: Path, out_dir: Path, alpha: float = DEFAULT_
     return result
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Ortak etiketlerle AS1 ve AS2 analizini yapar.")
     parser.add_argument("--ortak", type=Path, required=True, help="Doldurulmuş ortak etiket dosyası")
     parser.add_argument("--anahtar", type=Path, required=True)
     parser.add_argument("--cikti", type=Path, required=True)
     parser.add_argument("--alfa", type=float, default=DEFAULT_ALPHA, help="Anlamlılık düzeyi; aralıklar 1 - alfa düzeyinde")
-    args = parser.parse_args()
+    parser.add_argument("--teslim-kaydi", type=Path,
+                        help="Teslim kaydı (evaluation.intake); verilirse okunan her dosyanın kayıtta uyarısız teslim olarak bulunduğu denetlenir")
+    args = parser.parse_args(argv)
+    try:
+        check_inputs(args.teslim_kaydi, [(args.ortak, "ortak")])
+    except IntakeError as exc:
+        print(f"Hata: {exc}")
+        raise SystemExit(1)
     result = run(args.ortak, args.anahtar, args.cikti, args.alfa)
     print(f"{result['pair_count']} tam çift, {len(result['problems'])} sorunlu hücre.")
 

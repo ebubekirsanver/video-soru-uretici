@@ -5,7 +5,10 @@ ve ortak etiket şablonu. Anlaşmazlık listesi ve şablon kimlikleri taşır, k
 ve hedef düzey bilgisi taşımaz: tartışma da kör yapılır.
 
 Çalıştırma (backend klasöründen):
-    python -m evaluation.agreement --a <A.xlsx> --b <B.xlsx> --anahtar <anahtar.json> --cikti <klasör>
+    python -m evaluation.agreement --a <A.xlsx> --b <B.xlsx> --anahtar <anahtar.json> --cikti <klasör> [--teslim-kaydi <json>]
+
+--teslim-kaydi verilirse A ve B dosyaları evaluation.intake.verify_registered ile denetlenir (protokol, kural 6);
+verilmezse ekrana tek satırlık uyarı yazılır, çıktılar değişmez.
 """
 
 import argparse
@@ -29,7 +32,9 @@ from evaluation.common import (
     DATA_START_ROW,
     DEFAULT_ALPHA,
     DESCRIPTION_LABEL,
+    DISAGREEMENT_FILL_COLUMNS,
     FILL_COLUMNS,
+    SHEET_DISAGREEMENTS,
     SHEET_QUESTIONS,
     interval,
     load_key,
@@ -37,6 +42,7 @@ from evaluation.common import (
     table,
     write_json,
 )
+from evaluation.intake import IntakeError, check_inputs
 from evaluation.labels import Label, read_labels
 from evaluation.stats import bootstrap_ac1, gwet_ac1, kappa
 
@@ -162,14 +168,15 @@ def write_disagreements(path: Path, rows: list[dict], source: Path) -> None:
     wb = Workbook()
     wb.properties.creator = ""
     sheet = wb.active
-    sheet.title = "Anlaşmazlıklar"
-    sheet.append([COL_ID, COL_VIDEO, COL_QUESTION, "Alan", "Değerlendirici A", "Değerlendirici B", "Ortak karar"])
+    sheet.title = SHEET_DISAGREEMENTS
+    # Son dört sütunu değerlendiriciler doldurur (common.DISAGREEMENT_FILL_COLUMNS; biçim denetimi bunları atlar)
+    sheet.append([COL_ID, COL_VIDEO, COL_QUESTION, "Alan", "Değerlendirici A", "Değerlendirici B", *DISAGREEMENT_FILL_COLUMNS])
     for cell in sheet[1]:
         cell.font = Font(bold=True)
     texts = _questions_by_id(source)
     for row in rows:
         video, question = texts.get(row["id"], ("", ""))
-        sheet.append([row["id"], video, None, row["field"], None, None, None])
+        sheet.append([row["id"], video, None, row["field"], None, None, *(None for _ in DISAGREEMENT_FILL_COLUMNS)])
         last = sheet.max_row
         for column, value in ((3, question), (5, row["a"]), (6, row["b"])):
             sheet.cell(last, column).value = value
@@ -178,6 +185,8 @@ def write_disagreements(path: Path, rows: list[dict], source: Path) -> None:
     sheet.column_dimensions["B"].width = 28
     sheet.column_dimensions["C"].width = 60
     sheet.column_dimensions["D"].width = 28
+    for letter in "HIJ":  # gerekçe ve yönerge notu
+        sheet.column_dimensions[letter].width = 40
     sheet.freeze_panes = "A2"
     wb.save(path)
 
@@ -234,14 +243,21 @@ def run(a_path: Path, b_path: Path, key_path: Path, out_dir: Path, alpha: float 
     return result
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Değerlendiriciler arası uyumu hesaplar.")
     parser.add_argument("--a", type=Path, required=True, help="Değerlendirici A dosyası")
     parser.add_argument("--b", type=Path, required=True, help="Değerlendirici B dosyası")
     parser.add_argument("--anahtar", type=Path, required=True)
     parser.add_argument("--cikti", type=Path, required=True)
     parser.add_argument("--alfa", type=float, default=DEFAULT_ALPHA, help="Anlamlılık düzeyi; aralıklar 1 - alfa düzeyinde")
-    args = parser.parse_args()
+    parser.add_argument("--teslim-kaydi", type=Path,
+                        help="Teslim kaydı (evaluation.intake); verilirse okunan her dosyanın kayıtta uyarısız teslim olarak bulunduğu denetlenir")
+    args = parser.parse_args(argv)
+    try:
+        check_inputs(args.teslim_kaydi, [(args.a, "puanlama"), (args.b, "puanlama")])
+    except IntakeError as exc:
+        print(f"Hata: {exc}")
+        raise SystemExit(1)
     result = run(args.a, args.b, args.anahtar, args.cikti, args.alfa)
     print(f"{len(result['disagreements'])} anlaşmazlık satırı, {len(result['problems'])} sorunlu hücre.")
 

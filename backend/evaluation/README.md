@@ -34,6 +34,28 @@ python -m evaluation.export --girdi <dosyalar> --video-bilgisi <secim.json> --to
 - "Hatalı maddeler": 1-19 arası madde numaraları virgülle (ör. `4, 12`). Modelin işaretlediği cevap videoya göre yanlışsa **A** da yazılır (ör. `4, A`; büyük ya da küçük harf). A, Moore vd. listesinin maddesi değildir ("Yazım maddeleri" sayfasında 19 maddenin altında). A yazım hatası sayısına 1 olarak katılır ("Yazım hatası sayısı" = numara sayısı + A); A işaretli soruda kaynağa dayalı = hayır ve cevaplanabilirlik = 1 olmalıdır, değilse çelişen hücre geçersiz sayılır ve raporda listelenir (yönerge, Bölüm 4).
 - "Tanıma hatası kaynaklı mı": sorudaki hata (yanlış bilgi, anlamsız ifade, yanlış doğru cevap) transkriptteki konuşma tanıma hatasından kaynaklanıyorsa evet; sorunun hatası yoksa hayır.
 
+## Teslim kaydı ve biçim denetimi (ana deney)
+
+Ana deney protokolündeki "Puanlama ve ham veri kuralları" `evaluation.intake` ile uygulanır. Sıra: **dağıt → teslim → analiz**. Teslim kaydı depo dışında bir JSON dosyasıdır (puanlama bitene kadar); depo içindeki bir yol verilirse komut hata verir.
+
+```
+python -m evaluation.intake dagit  --dosya <dağıtılan.xlsx> --degerlendirici <A|B|C|AB> --tur <puanlama|tartisma|ortak> --kayit <depo-dışı/teslim-kaydi.json>
+python -m evaluation.intake teslim --dosya <teslim.xlsx> --dagitilan <dağıtılan.xlsx> --degerlendirici <A|B|C|AB> --tur <puanlama|tartisma|ortak> --kayit <depo-dışı/teslim-kaydi.json>
+python -m evaluation.intake goster --kayit <depo-dışı/teslim-kaydi.json>
+```
+
+- **Türler:** `puanlama` (değerlendirici dosyası; üçüncü puanlayıcı C), `tartisma` (`agreement`'ın `anlasmazliklar.xlsx` dosyası), `ortak` (tartışmadan sonraki ortak etiket dosyası; değerlendirici `AB`).
+- **dagit:** dosyayı göndermeden önce SHA-256 özetini kayda ekler.
+- **teslim:** dosya teslim alındığı anda çalıştırılır. Dağıtılan dosya kayıtta o tür ve değerlendirici için `dagit` olarak yoksa hata verir. Kayda tarih ve saat, tür, değerlendirici, dosya adı, SHA-256, dağıtılan dosyanın SHA-256'sı ve biçim denetiminin uyarıları yazılır. Uyarı varsa ekrana yazılır: dosya analize alınmaz, değerlendiriciden dağıtılan dosyayı doldurması istenir. Kayıt yine de yazılır; yeniden teslim yeni satırdır, eski satır silinmez.
+- **Biçim denetimi:** teslim alınan dosya dağıtılan dosyayla karşılaştırılır:
+  - sayfa adları ve sırası (eksik, fazla ya da adı değişmiş sayfa);
+  - değerlendiricinin dolduracağı sütunlar dışındaki her hücre (başlık satırı, soru kimlikleri ve sırası, soru metni, seçenekler, Yönerge, Yazım maddeleri ve transkript sayfaları). Puanlama ve ortak dosyada doldurulan sütunlar "Sorular" sayfasındaki sarı sütunlardır; anlaşmazlık listesinde "Ortak karar", "Gerekçe A", "Gerekçe B" ve "Yönerge için not";
+  - dosyayı kaydeden program: `docProps/app.xml` içindeki Application değerinde "openpyxl" ya da "LibreOffice" geçiyorsa ya da değer boşsa uyarı verilir (değer aynen gösterilir).
+
+  Her uyarı dosyayı analiz dışında bırakır. Denetim dosyaları yalnızca okur.
+- **Kayıt** yalnızca satır eklenerek büyür; bozuksa ya da okunamıyorsa komut hata verir ve üzerine yazmaz.
+- **Analiz betikleri:** `agreement`, `analysis`, `trial_report` ve `validity` isteğe bağlı `--teslim-kaydi <json>` alır. Verilirse okunan her dosyanın kayıtta o tür için uyarısız bir teslim satırında bulunduğu denetlenir; bulunmazsa betik hiçbir çıktı yazmadan durur. Ana deneyde her analiz `--teslim-kaydi` ile çalıştırılır. Verilmezse betikler eskisi gibi çalışır ve ekrana tek satırlık uyarı yazar ("teslim kaydı verilmedi; dosyaların teslim edilen dosyalar olduğu denetlenmedi"). Uyarı rapora yazılmaz, çıktılar değişmez.
+
 ## 3. İçe aktar ve uyumu hesapla
 
 ```
@@ -43,7 +65,7 @@ python -m evaluation.agreement --a <A.xlsx> --b <B.xlsx> --anahtar <anahtar.json
 Tartışmadan önceki etiketlerle çalıştırılır. Çıktılar:
 
 - `uyum-raporu.md`, `uyum.json`: kappa değerleri, aralıklar, ek olarak Gwet AC1 ve bootstrap aralığı (aşağıda "Gwet AC1"), eksik ve geçersiz hücreler.
-- `anlasmazliklar.xlsx`: anlaşmazlıkların tartışması (toplantı ya da yazılı) için; koşul bilgisi içermez.
+- `anlasmazliklar.xlsx`: anlaşmazlıkların tartışması (toplantı ya da yazılı) için; koşul bilgisi içermez. Değerlendiriciler "Ortak karar", "Gerekçe A", "Gerekçe B" ve "Yönerge için not" sütunlarını doldurur (gerekçe sütunları 2026-12-12'de eklendi).
 - `ortak-etiket-sablonu.xlsx`: tartışmadan sonra doldurulacak boş dosya.
 
 Rapordaki eksik ya da geçersiz hücreleri değerlendiriciye düzelttir ve komutu yeniden çalıştır.

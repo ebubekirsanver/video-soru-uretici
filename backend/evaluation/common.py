@@ -45,6 +45,11 @@ COL_NOTE = "Not"
 VISIBLE_COLUMNS = [COL_ID, COL_VIDEO, COL_TRANSCRIPT, COL_QUESTION, *COL_OPTIONS, COL_ANSWER]
 FILL_COLUMNS = [COL_BLOOM, COL_ERRORS, COL_FLAWS, COL_GROUNDED, COL_ANSWERABLE, COL_ASR, COL_NOTE]
 
+# Anlaşmazlık listesi (agreement.py, anlasmazliklar.xlsx). Değerlendiricilerin dolduracağı sütunlar
+# (2026-12-12: gerekçe ve yönerge notu sütunları eklendi; protokol, "Puanlama ve ham veri kuralları")
+SHEET_DISAGREEMENTS = "Anlaşmazlıklar"
+DISAGREEMENT_FILL_COLUMNS = ["Ortak karar", "Gerekçe A", "Gerekçe B", "Yönerge için not"]
+
 # Başlığın altındaki açıklama satırı; sorular bir alttaki satırdan başlar
 DESCRIPTION_LABEL = "Açıklama"
 DATA_START_ROW = 3

@@ -55,6 +55,8 @@ Değerlendirici dosyaları ana deneyin ham verisidir. Bu kurallar, analizdeki he
 7. **Tartışma:** Ana deneyde bütün anlaşmazlıklar tartışılır (deneme etiketlemesindeki gibi seçim yapılmaz). Tartışma listesi de 2–6. kurallara tabidir.
 8. **Yayım:** Teslim kaydı puanlama bitene kadar depo dışındadır; puanlama bitince özetler depoya eklenir.
 
+Kurallar evaluation.intake ile uygulanır (teslim kaydı ve biçim denetimi).
+
 ## Değişiklikler
 
 - 2026-12-12, puanlama ve ham veri kuralları: Danışmanın Hafta-7 geri bildirimi üzerine "Puanlama ve ham veri kuralları" bölümü eklendi (teslim anında SHA-256, düzeltmeyi değerlendiricinin yapması, analizde yalnızca kayıtlı dosyalar). 2. kuraldaki yapay zekâ yasağı, deneme etiketlemesinde değerlendiricilerin puanları ve tartışma listesini bir yapay zekâ aracıyla Excel'e aktarmasından sonra eklendi (bkz. docs/bulgular/degerlendirme-denemesi-2/README.md). Üretim kuralları değişmedi; değişiklik soru üretiminden ve puanlamadan önce yapıldı.

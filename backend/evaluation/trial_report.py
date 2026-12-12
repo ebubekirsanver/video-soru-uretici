@@ -29,7 +29,10 @@ yarısını geçmiştir.
 
 Çalıştırma (backend klasöründen):
     python -m evaluation.trial_report --a <A.xlsx> --b <B.xlsx> --anahtar <anahtar.json> --cikti <depo-dışı-klasör> \\
-        [--sure-a "<oturumlar>"] [--sure-b "<oturumlar>"] [--ortak-bloom <ortak-bloom.json>]
+        [--sure-a "<oturumlar>"] [--sure-b "<oturumlar>"] [--ortak-bloom <ortak-bloom.json>] [--teslim-kaydi <json>]
+
+--teslim-kaydi verilirse A ve B dosyaları evaluation.intake.verify_registered ile (tür puanlama) denetlenir;
+verilmezse ekrana tek satırlık uyarı yazılır, rapor değişmez.
 
 ortak-bloom.json (depo dışında): {"bloom": {"<kimlik>": "<düzey>", ...}}; kimlikler, Bloom'da iki
 değerlendiricinin ayrıştığı sorularla tam olarak aynı olmalıdır.
@@ -63,6 +66,7 @@ from evaluation.common import (
     num,
     table,
 )
+from evaluation.intake import IntakeError, check_inputs
 from evaluation.labels import Label, Problem, read_labels
 from evaluation.stats import wilson
 from evaluation.validity import all_kappas
@@ -590,10 +594,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--alfa", type=float, default=DEFAULT_ALPHA)
     parser.add_argument("--ortak-bloom", type=Path,
                         help="Yazılı tartışmadaki ortak Bloom kararları (JSON, depo dışında); verilirse hedef düzey bölümü eklenir")
+    parser.add_argument("--teslim-kaydi", type=Path,
+                        help="Teslim kaydı (evaluation.intake); verilirse okunan her dosyanın kayıtta uyarısız teslim olarak bulunduğu denetlenir")
     args = parser.parse_args(argv)
     try:
+        check_inputs(args.teslim_kaydi, [(args.a, "puanlama"), (args.b, "puanlama")])
         result = run(args.a, args.b, args.anahtar, args.cikti, args.alfa, args.sure_a, args.sure_b, args.ortak_bloom)
-    except (TrialReportError, InsideRepoError) as exc:
+    except (TrialReportError, InsideRepoError, IntakeError) as exc:
         print(f"Hata: {exc}")
         return 1
     counts = {r: sum(c["rater"] == r for c in result["corrections"]) for r in ("A", "B")}

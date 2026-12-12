@@ -22,7 +22,11 @@ Raporda soru kimlikleri ve koşullar listelenmez; yalnızca toplam sayılar yaz�
 
 Çalıştırma (backend klasöründen):
     python -m evaluation.validity --ogretmen <xlsx> --ortak <ortak.xlsx> --alt-kume <alt-kume.json> \\
-        --anahtar <anahtar.json> --cikti <klasör> [--a <A.xlsx> --b <B.xlsx>] [--bootstrap 2000]
+        --anahtar <anahtar.json> --cikti <klasör> [--a <A.xlsx> --b <B.xlsx>] [--bootstrap 2000] [--teslim-kaydi <json>]
+
+--teslim-kaydi verilirse üçüncü puanlayıcının dosyası (tür puanlama), ortak etiket dosyası (tür ortak) ve
+verilmişse A ve B (tür puanlama) evaluation.intake.verify_registered ile denetlenir; verilmezse ekrana tek
+satırlık uyarı yazılır, çıktılar değişmez.
 """
 
 import argparse
@@ -32,6 +36,7 @@ from pathlib import Path
 
 from evaluation.agreement import AC1_BOOTSTRAP_NOTE, AC1_NOTE, AC1_SEED, KAPPAS, METHOD_NOTE, ac1_cells, ac1_rows, compute_kappas
 from evaluation.common import DEFAULT_ALPHA, interval, load_key, num, table, write_json
+from evaluation.intake import IntakeError, check_inputs
 from evaluation.labels import Label, read_labels
 from evaluation.stats import bootstrap_kappa, kappa, wilson
 from evaluation.subset import sha256_file
@@ -267,13 +272,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--alfa", type=float, default=DEFAULT_ALPHA)
     parser.add_argument("--bootstrap", type=int, default=BOOTSTRAP_REPLICATES, metavar="B",
                         help=f"Bootstrap tekrar sayısı (varsayılan {BOOTSTRAP_REPLICATES}); 0 verilirse bootstrap yapılmaz")
+    parser.add_argument("--teslim-kaydi", type=Path,
+                        help="Teslim kaydı (evaluation.intake); verilirse okunan her dosyanın kayıtta uyarısız teslim olarak bulunduğu denetlenir")
     args = parser.parse_args(argv)
     if args.bootstrap < 0:
         parser.error("--bootstrap 0 ya da pozitif olmalı.")
     try:
+        check_inputs(args.teslim_kaydi, [(args.ogretmen, "puanlama"), (args.ortak, "ortak"),
+                                         *((path, "puanlama") for path in (args.a, args.b) if path is not None)])
         result = run(args.ogretmen, args.ortak, args.alt_kume, args.anahtar, args.cikti, args.a, args.b, args.alfa,
                      args.bootstrap)
-    except ValidityError as exc:
+    except (ValidityError, IntakeError) as exc:
         print(f"Hata: {exc}")
         return 1
     print(f"Rapor yazıldı: {Path(args.cikti) / REPORT_FILE} ({result['subset_size']} soru).")
