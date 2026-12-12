@@ -1234,3 +1234,8 @@ RAG koşulunun (AS1) altyapısı kuruldu. API, istemler, soru üretimi ve fronte
   - Kopyalamadan önce gizli bilgi ve yerel dosya yolu için tarandı.
   - `pytest` geçti.
 - **Bilinen sınırlar:** Puanlama süresi dizileri depoda yazılı değildi; değerlendiricilerin depo dışındaki süre notlarından alındı (toplamlar rapordakiyle aynı).
+
+## 2026-12-12: Yönerge v2 notları
+- **Ne yapıldı:** `docs/yonerge-v2-notlari.md` oluşturuldu: yönergenin 2. sürümünde ele alınacak belirsizlikler (proje öğrencisinin okumasından dört madde, deneme etiketlemesinden dört madde, bekleyen yazılı tartışma notları). `docs/yol-haritasi.md`'de "Yönergenin puanlayıcı gözüyle okunması" maddesi yapıldı olarak güncellendi ve bu dosyaya bağlandı.
+- **Nasıl doğrulandı:** yalnızca belgeler değişti, kod değişmedi; `pytest` geçti.
+- **Bilinen sınırlar:** yazılı tartışmanın (teslim 16 Aralık 2026) "Yönerge için not" sütunu ve gerekçeleri 16 Aralık'tan sonra eklenecek.
