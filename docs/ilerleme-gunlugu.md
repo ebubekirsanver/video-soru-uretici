@@ -1311,3 +1311,34 @@ RAG koşulunun (AS1) altyapısı kuruldu. API, istemler, soru üretimi ve fronte
   - Doldurulan sütunlarda değerlendiricinin yazdığı değerin kendisinin bir araçla üretilip üretilmediği anlaşılamaz.
   - Sayfa başına en çok 10 hücre farkı ayrıntılı yazılır, kalanı sayıyla.
   - Gerçek ana deney dosyalarıyla henüz çalıştırılmadı.
+
+## 2026-12-14: Değerlendirme yönergesi v2 (taslak) depoya bağlandı
+- **Ne yapıldı:**
+  - Proje öğrencisinin hazırladığı `docs/degerlendirme-yonergesi-v2.md` (taslak) varsayılan yönerge oldu (`common.GUIDE_FILE`); ana deney dosyaları bununla üretilecek. Yönerge metnine dokunulmadı.
+  - "Yazım maddeleri" sayfası artık `docs/soru-yazim-hatalari.md`'deki İngilizce adlardan değil, verilen yönergenin Bölüm 4 tablosundan üretiliyor (`export.read_flaws`):
+    - "Hata" sütunu Ad, "Ne zaman işaretlenir" sütunu Kısa açıklama oluyor.
+    - v2'deki "Haladyna vd. (2002)" sütunu sayfaya dördüncü sütun olarak ekleniyor.
+    - A satırının metni v2'de yönergeden, v1'de eskisi gibi sabitten geliyor.
+    - Tabloda 1–19 sırasıyla yoksa betik hiçbir dosya yazmadan duruyor.
+  - `services/writing_check.py` (RULE_NAMES) değişmedi.
+  - Deneme README'sindeki export komutuna `--yonerge ../docs/degerlendirme-yonergesi-v1.md` eklendi.
+  - Varsayılan değişince deneme raporu yeniden üretildiğinde madde adları v2'den gelecekti. `trial_report` artık madde adlarını anahtarda kayıtlı yönergeden (`guide.file`) okuyor; deneme anahtarında v1 kayıtlı.
+  - `subset.py`, üçüncü puanlayıcı dosyasının "Yazım maddeleri" sayfasını kullandığı yönergeden üretiyor.
+  - Belgeler güncellendi: `yonerge-v2-notlari.md`, yol haritası, `backend/evaluation/README.md` ve `CLAUDE.md`.
+- **Neden:** Yönerge v2 notlarının (`docs/yonerge-v2-notlari.md`) ele alındığı taslak hazırlandı. Değerlendirme dosyasındaki madde adlarının Türkçe olması v2 notlarındaki 7. maddeydi.
+- **Nasıl doğrulandı:**
+  - `tests/test_yonerge_v2.py` dosyasında 13 test var:
+    - v1 ve v2 tablosundan 19 madde ve Türkçe adlar; v2'de Haladyna sütunu ve A satırı;
+    - bozuk tablolarda hata (eksik ya da sırasız numara, sütun sayısı tutmayan satır, tanınmayan numara, tablo ya da sütun yok);
+    - v2 ile üretilen dosyada Yönerge sayfasının v2 SHA-256 ön eki ve dört sütunlu Türkçe sayfa;
+    - v1 ile üretilen dosyanın "Yazım maddeleri" dışında değişiklikten önceki çıktıyla aynı olması (sayfalar ve anahtar dosyası, değişiklikten önce alınan parmak izleriyle);
+    - teslim kaydının biçim denetiminin dağıtılan dosyayla karşılaştırması;
+    - deneme raporunun anahtardaki yönergeyi seçmesi.
+  - `test_evaluation_flow.py`'de varsayılan yönergeye bağlı üç test yeni davranışa göre güncellendi.
+  - Deneme raporu gerçek dosyalarla yeniden üretildi; depodakiyle bayt bayt aynı.
+  - `pytest` geçti (772 test).
+- **Bilinen sınırlar:**
+  - Yönerge taslaktır, dondurulmadı. Üçüncü puanlayıcıyla okunduktan ve Haladyna numaraları makaleyle karşılaştırıldıktan sonra dondurulacak.
+  - Haladyna kural numaraları ikincil kaynaktan alındı (yönerge v2, Bölüm 7).
+  - Deneme dosyaları yeniden üretilirse "Yazım maddeleri" sayfası dağıtılan dosyadan farklı olur (adlar Türkçe).
+  - Yönergede Bölüm 4 madde tablosu yoksa export artık durur.

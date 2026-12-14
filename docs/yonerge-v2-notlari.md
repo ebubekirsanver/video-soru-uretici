@@ -1,5 +1,7 @@
 # Değerlendirme yönergesi 2. sürüm için notlar
 
+Taslak sürüm 2: docs/degerlendirme-yonergesi-v2.md (2026-12-14). Notların hepsi v2'de ele alındı; ayrıntı v2, Bölüm 7.
+
 Bu dosya, yönergenin (docs/degerlendirme-yonergesi-v1.md) 2. sürümünde ele alınacak belirsizlikleri toplar. Yönerge v2, 17–25 Aralık 2026'da yazılacak ve ana puanlamadan önce dondurulacak. Her değişiklik gerekçesiyle yazılacak.
 
 ## A. Proje öğrencisinin okuması (2026-12-12)

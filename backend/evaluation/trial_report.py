@@ -58,6 +58,7 @@ from evaluation.common import (
     KEY_WRONG_MARK,
     KEY_WRONG_NAME,
     MAX_FLAWS,
+    REPO_ROOT,
     SHEET_QUESTIONS,
     InsideRepoError,
     check_outside_repo,
@@ -296,9 +297,20 @@ def target_comparison(key: dict, agreed: dict[str, str], decided: int, sha256: s
             "lower": lower, "same": hits, "higher": higher}
 
 
-def flaw_disagreement(a: dict[str, Label], b: dict[str, Label], ids: list[str]) -> dict:
+def guide_for_key(key: dict) -> Path:
+    """Anahtarda kayıtlı yönerge (export, "guide"); depoda varsa o dosya, yoksa varsayılan yönerge.
+
+    2026-12-14: varsayılan yönerge v2 oldu; deneme anahtarında v1 kayıtlı olduğu için deneme raporundaki
+    madde adları v1'den gelir ve rapor değişmez.
+    """
+    recorded = (key.get("guide") or {}).get("file")
+    candidate = REPO_ROOT / "docs" / recorded if recorded else None
+    return candidate if candidate is not None and candidate.is_file() else GUIDE_FILE
+
+
+def flaw_disagreement(a: dict[str, Label], b: dict[str, Label], ids: list[str], guide_path: Path = GUIDE_FILE) -> dict:
     """1-19 ve A için yalnız A / yalnız B / ikisi birlikte. Yalnızca iki tarafta da "Hatalı maddeler"i geçerli sorular."""
-    names = flaw_names()  # Türkçe adlar (yönerge, Bölüm 4); A için common.KEY_WRONG_NAME
+    names = flaw_names(guide_path)  # Türkçe adlar (yönerge, Bölüm 4); A için common.KEY_WRONG_NAME
     compared = [i for i in ids if i in a and i in b and a[i].flaws is not None and b[i].flaws is not None
                 and a[i].key_wrong is not None and b[i].key_wrong is not None]
 
@@ -394,7 +406,7 @@ def build(a_path: Path, b_path: Path, key_path: Path, alpha: float = DEFAULT_ALP
         "ranking": ranking(rows),
         "bloom": bloom_crosstab(a, b, ids),
         "answerable": answerable_crosstab(a, b, ids),
-        "flaws": flaw_disagreement(a, b, ids),
+        "flaws": flaw_disagreement(a, b, ids, guide_for_key(key)),
         "acceptability": acceptability(a, b, ids, alpha),
         "timing": timings,
         "disagreements": disagreements(a, b, ids),

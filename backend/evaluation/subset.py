@@ -232,7 +232,7 @@ def write_teacher_file(path: Path, key: dict, subset: dict, input_paths: list[Pa
     chosen =teacher_questions(key, subset, input_paths, seed)
     transcripts = load_transcripts(sorted({q["video_id"] for q in chosen}))
     path = Path(path)
-    write_rater_workbook(path, chosen, transcripts, read_flaws(), guide)
+    write_rater_workbook(path, chosen, transcripts, read_flaws(guide_path), guide)  # madde adları aynı yönergeden
     secrets = find_secrets(workbook_strings(path))
     if secrets:
         path.unlink()

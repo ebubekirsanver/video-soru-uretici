@@ -9,7 +9,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 BLOOM_LEVELS = ["Hatırlama", "Anlama", "Uygulama", "Çözümleme", "Değerlendirme", "Yaratma"]
 CONDITIONS = ("full", "rag")
-MAX_FLAWS = 19  # docs/soru-yazim-hatalari.md: 19 madde
+MAX_FLAWS = 19  # Moore vd. (2023) listesi: 19 madde (yönerge, Bölüm 4)
 ACCEPTABLE_MAX_ERRORS = 1  # AS1 ölçütü: 0-1 yazım hatası kabul edilebilir
 DEFAULT_ALPHA = 0.05
 
@@ -26,8 +26,10 @@ SHEET_QUESTIONS = "Sorular"
 SHEET_GUIDE = "Yönerge"
 SHEET_FLAWS = "Yazım maddeleri"
 TRANSCRIPT_PREFIX = "T-"
-# Değerlendirme yönergesi: metni Excel'in Yönerge sayfasına yazılır (export --yonerge)
-GUIDE_FILE = REPO_ROOT / "docs" / "degerlendirme-yonergesi-v1.md"
+# Değerlendirme yönergesi: metni Excel'in Yönerge sayfasına, Bölüm 4 tablosu "Yazım maddeleri" sayfasına
+# yazılır (export --yonerge). 2026-12-14'ten beri varsayılan 2. sürüm (taslak); deneme dosyaları v1 ile üretildi.
+GUIDE_FILE = REPO_ROOT / "docs" / "degerlendirme-yonergesi-v2.md"
+GUIDE_FILE_V1 = REPO_ROOT / "docs" / "degerlendirme-yonergesi-v1.md"
 
 COL_ID = "Kimlik"
 COL_VIDEO = "Video bağlantısı"

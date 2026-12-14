@@ -45,10 +45,10 @@ Teslim alınan tartışma listesi dosyaları (SHA-256, depo dışında saklanıy
 Kullanılan komut (`backend` klasöründen):
 
 ```
-python -m evaluation.export --girdi "../docs/bulgular/pilot-2/pilot-2-*.json" --video-bilgisi ../docs/bulgular/degerlendirme-denemesi-1/video-bilgisi.json --tohum 20261125 --istem-surumu questions-v3 --cikti <depo-dışı-klasör>/degerlendirme-denemesi-2 --anahtar-cikti <depo-dışı-klasör>/degerlendirme-denemesi-2/anahtar
+python -m evaluation.export --girdi "../docs/bulgular/pilot-2/pilot-2-*.json" --video-bilgisi ../docs/bulgular/degerlendirme-denemesi-1/video-bilgisi.json --tohum 20261125 --istem-surumu questions-v3 --yonerge ../docs/degerlendirme-yonergesi-v1.md --cikti <depo-dışı-klasör>/degerlendirme-denemesi-2 --anahtar-cikti <depo-dışı-klasör>/degerlendirme-denemesi-2/anahtar
 ```
 
-Transkriptler yerel önbellekten okundu; YouTube'a istek atılmadı.
+Transkriptler yerel önbellekten okundu; YouTube'a istek atılmadı. `--yonerge` 2026-12-14'te eklendi (varsayılan yönerge v2 oldu); bu komutla üretilen dosya, "Yazım maddeleri" sayfası dışında dağıtılan dosyayla aynıdır. O sayfadaki madde adları ve açıklamaları artık İngilizce değil, v1 yönergesinin Bölüm 4 tablosundan Türkçe gelir.
 
 Çıktılar: `degerlendirici-A.xlsx`, `degerlendirici-B.xlsx` (içerik ve sıra aynı) ve `anahtar/anahtar.json`. **Değerlendirici dosyaları ve anahtar depoya girmez:** anahtar koşul bilgisi taşır, değerlendirici dosyaları tam transkript içerir. Dosyalar depo dışındaki bir klasördedir; export depo içine yazmayı reddeder. Kullanım adımları: [backend/evaluation/README.md](../../../backend/evaluation/README.md).
 

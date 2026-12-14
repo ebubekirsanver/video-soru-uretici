@@ -246,13 +246,13 @@ def test_sheets_transcript_guide_and_flaws(workspace):
     wb = load_workbook(a)
     assert wb.sheetnames == [SHEET_QUESTIONS, SHEET_GUIDE, SHEET_FLAWS, f"T-{VIDEOS[0]}", f"T-{VIDEOS[1]}"]
     # Yönerge sayfası: dosya adı, SHA-256 ön eki ve yönerge metni (GUIDE_PLACEHOLDER kaldırıldı, 2026-11-25)
-    assert wb[SHEET_GUIDE]["A1"].value == "Yönerge dosyası: degerlendirme-yonergesi-v1.md"
+    assert wb[SHEET_GUIDE]["A1"].value == f"Yönerge dosyası: {GUIDE_FILE.name}"  # 2026-12-14'ten beri v2
     assert wb[SHEET_GUIDE]["A2"].value.startswith("SHA-256 (ilk 12 karakter): ") and wb[SHEET_GUIDE].max_row > 3
     assert wb[f"T-{VIDEOS[0]}"]["A2"].value == "1:05"
     assert wb[f"T-{VIDEOS[0]}"]["B2"].value == "merhaba arkadaşlar"  # temiz transkript
     assert [wb[SHEET_FLAWS].cell(r, 1).value for r in range(2, 21)] == list(range(1, 20))
-    assert wb[SHEET_FLAWS]["B2"].value == "Ambiguous or unclear information"
-    assert len(read_flaws()) == 19
+    assert wb[SHEET_FLAWS]["B2"].value == "Belirsiz ya da anlaşılmaz bilgi"  # yönergeden, Türkçe (2026-12-14)
+    assert len(read_flaws().items) == 19
 
 
 def test_dropdowns_present(workspace):
@@ -822,11 +822,13 @@ def test_guide_sheet_has_text_and_sha_prefix(workspace):
     cells = [r[0] for r in sheet_rows(a, SHEET_GUIDE)]
     assert cells[0] == f"Yönerge dosyası: {GUIDE_FILE.name}" and cells[1] == f"SHA-256 (ilk 12 karakter): {sha[:12]}"
     text = [c for c in cells if c]
-    assert "Değerlendirme Yönergesi v1" in text and "Sütun · Ne yazılır · Ayrıntı" in text
+    assert "Değerlendirme Yönergesi v2" in text and "Sütun · Ne yazılır · Ayrıntı" in text
     assert not any("**" in c or "|---" in c or c.startswith("#") for c in text)
     assert load_key(key_path)["guide"] == {"file": GUIDE_FILE.name, "sha256": sha}
     flaws = sheet_rows(a, SHEET_FLAWS)
-    assert flaws[20] == [KEY_WRONG_MARK, "Anahtar yanlış", KEY_WRONG_TEXT]  # 19 maddenin altında
+    # 19 maddenin altında; v2 tablosunda A satırı var, metni yönergeden (2026-12-14)
+    assert flaws[20] == [KEY_WRONG_MARK, "Anahtar yanlış",
+                         "Modelin doğru diye işaretlediği seçenek videoya göre yanlış (ayrıntı: 4.4)", "19"]
 
 
 def test_simplify_markdown():
@@ -836,14 +838,19 @@ def test_simplify_markdown():
 
 def test_custom_guide_option(workspace):
     guide = workspace / "yonerge-deneme.md"
-    guide.write_text("# Deneme yönergesi\n\nTek satır.\n", encoding="utf-8")
+    # 2026-12-14'ten beri yönergede Bölüm 4 madde tablosu olmalı ("Yazım maddeleri" sayfası ondan üretilir)
+    table = "\n".join(f"| {n} | Madde {n} | Açıklama {n} |" for n in range(1, 20))
+    guide.write_text("# Deneme yönergesi\n\nTek satır.\n\n## 4. Yazım\n\n| # | Hata | Ne zaman işaretlenir |\n"
+                     f"| --- | --- | --- |\n{table}\n", encoding="utf-8")
     paths = [pilot_file(workspace, VIDEOS[0]), pilot_file(workspace, VIDEOS[1])]
     args = ["--girdi", *map(str, paths), "--video-bilgisi", str(info_file(workspace)), "--tohum", "1",
             "--cikti", str(workspace / "o"), "--anahtar-cikti", str(workspace / "k"), "--istem-surumu", "questions-v3",
             "--yonerge", str(guide)]
     assert export_module.main(args) == 0
     cells = [r[0] for r in sheet_rows(workspace / "o" / "degerlendirici-A.xlsx", SHEET_GUIDE)]
-    assert cells[0] == "Yönerge dosyası: yonerge-deneme.md" and cells[3:] == ["Deneme yönergesi", None, "Tek satır."]
+    assert cells[0] == "Yönerge dosyası: yonerge-deneme.md" and cells[3:6] == ["Deneme yönergesi", None, "Tek satır."]
+    flaws = sheet_rows(workspace / "o" / "degerlendirici-A.xlsx", SHEET_FLAWS)
+    assert flaws[0] == ["Madde", "Ad", "Kısa açıklama"] and flaws[1] == [1, "Madde 1", "Açıklama 1"]
 
 
 def test_missing_guide_stops_without_files(workspace, capsys):

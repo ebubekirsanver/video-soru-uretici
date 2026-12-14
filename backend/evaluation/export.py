@@ -11,8 +11,13 @@ Transkriptler yalnızca yerel önbellekten okunur; bu betik YouTube'a gitmez.
 Değerlendirme yönergesi (--yonerge, varsayılan docs/degerlendirme-yonergesi-v1.md)
 "Yönerge" sayfasına satır satır yazılır; en üstte dosya adı ve SHA-256 değerinin ilk 12
 karakteri durur. Dosya yoksa hiçbir dosya yazılmaz: değerlendiriciye yönergesiz dosya
-gitmez. Yönergenin adı ve SHA-256 değeri anahtara da yazılır. "Yazım maddeleri"
-sayfasında 19 maddenin altında "A — anahtar yanlış" satırı vardır (yönerge, Bölüm 4).
+gitmez. Yönergenin adı ve SHA-256 değeri anahtara da yazılır. Varsayılan yönerge 2. sürümdür
+(docs/degerlendirme-yonergesi-v2.md, 2026-12-14); deneme dosyaları v1 ile üretilmişti.
+
+"Yazım maddeleri" sayfası aynı yönergenin Bölüm 4 tablosundan üretilir (2026-12-14): "Hata" sütunu
+Ad, "Ne zaman işaretlenir" sütunu Kısa açıklama olur; tabloda "Haladyna vd. (2002)" sütunu varsa
+sayfaya dördüncü sütun olarak eklenir. 19 maddenin altında "A — anahtar yanlış" satırı vardır
+(yönerge, Bölüm 4): tabloda A satırı varsa metni yönergeden, yoksa common.KEY_WRONG_* sabitlerinden.
 
 Video bilgi dosyası (JSON) her video için alanı, altyazı türünü (elle / otomatik)
 ve iki dilli olup olmadığını verir; bu bilgiler anahtara yazılır ve analizde
@@ -73,7 +78,7 @@ from evaluation.common import (
     write_json,
 )
 
-FLAWS_DOC = Path(__file__).resolve().parents[2] / "docs" / "soru-yazim-hatalari.md"
+HALADYNA_HEADER = "Haladyna vd. (2002)"  # yönerge v2, Bölüm 4 tablosunun dördüncü sütunu
 RATER_FILES = ("degerlendirici-A.xlsx", "degerlendirici-B.xlsx")
 KEY_FILE = "anahtar.json"
 HEADER_FILL = PatternFill("solid", fgColor="D9E1F2")
@@ -268,13 +273,58 @@ def build_key(questions: list[dict], unproduced: list[dict], seed: int, version:
     }
 
 
-def read_flaws(path: Path = FLAWS_DOC) -> list[tuple[int, str, str]]:
-    """19 maddelik listenin numarası, adı ve kısa açıklaması (sınıf sütunu otomatik denetime ait, alınmaz)."""
-    rows = re.findall(r"^\| (\d+) \| ([^|]+?) \| ([^|]+?) \|", Path(path).read_text(encoding="utf-8"), re.MULTILINE)
-    flaws = [(int(n), name, text) for n, name, text in rows]
-    if [f[0] for f in flaws] != list(range(1, MAX_FLAWS + 1)):
-        raise ExportError(f"{Path(path).name}: {MAX_FLAWS} madde bulunamadı.")
-    return flaws
+@dataclass
+class FlawTable:
+    """Yönergenin Bölüm 4 tablosu: 19 madde (numara, ad, kısa açıklama, Haladyna karşılığı ya da None),
+    A satırı (ad, açıklama, Haladyna karşılığı ya da None) ve tabloda Haladyna sütunu olup olmadığı."""
+
+    items: list[tuple[int, str, str, str | None]]
+    key_wrong: tuple[str, str, str | None]
+    haladyna: bool
+
+
+def _cell(text: str) -> str:
+    """Tablo hücresindeki Markdown işaretlerini atar (kalın yazı ve satır içi kod)."""
+    return text.strip().replace("**", "").replace("`", "")
+
+
+def read_flaws(path: Path = GUIDE_FILE) -> FlawTable:
+    """Yönergenin Bölüm 4'ündeki ilk "| # | Hata | Ne zaman işaretlenir | ..." tablosu.
+
+    Yalnızca "## 4." ile sonraki "## " başlığı arasına bakılır. Satırlar 1-19 sırasıyla eksiksiz
+    değilse ya da sütunlar bulunamazsa ExportError. A satırı yoksa common.KEY_WRONG_* kullanılır.
+    """
+    name = Path(path).name
+    text = Path(path).read_text(encoding="utf-8").replace("\r\n", "\n")
+    section = re.search(r"^## 4\..*?$(.*?)(?=^## |\Z)", text, re.MULTILINE | re.DOTALL)
+    lines = section.group(1).split("\n") if section else []
+    start = next((i for i, line in enumerate(lines) if re.match(r"^\|\s*#\s*\|", line.strip())), None)
+    if start is None:
+        raise ExportError(f"{name}: Bölüm 4'te madde tablosu (\"| # | Hata | ...\") bulunamadı.")
+    header = [_cell(c) for c in lines[start].strip().strip("|").split("|")]
+    try:
+        col_name, col_text = header.index("Hata"), header.index("Ne zaman işaretlenir")
+    except ValueError:
+        raise ExportError(f"{name}: Bölüm 4 tablosunda \"Hata\" ya da \"Ne zaman işaretlenir\" sütunu yok.") from None
+    col_haladyna = next((i for i, h in enumerate(header) if h.startswith("Haladyna")), None)
+    items, key_wrong = [], None
+    for line in lines[start + 2:]:  # başlık ve ayırıcı satırdan sonra, tablo bitene kadar
+        if not line.strip().startswith("|"):
+            break
+        cells = [_cell(c) for c in line.strip().strip("|").split("|")]
+        if len(cells) != len(header):
+            raise ExportError(f"{name}: Bölüm 4 tablosunda sütun sayısı tutmayan satır: {line.strip()}")
+        haladyna = cells[col_haladyna] if col_haladyna is not None else None
+        if cells[0] == KEY_WRONG_MARK:
+            key_wrong = (cells[col_name], cells[col_text], haladyna)
+        elif cells[0].isdigit():
+            items.append((int(cells[0]), cells[col_name], cells[col_text], haladyna))
+        else:
+            raise ExportError(f"{name}: Bölüm 4 tablosunda tanınmayan madde numarası: {cells[0]}")
+    if [item[0] for item in items] != list(range(1, MAX_FLAWS + 1)):
+        raise ExportError(f"{name}: Bölüm 4 tablosunda 1-{MAX_FLAWS} arası {MAX_FLAWS} madde sırasıyla bulunamadı "
+                          f"(bulunan: {', '.join(str(item[0]) for item in items) or 'yok'}).")
+    return FlawTable(items, key_wrong or (KEY_WRONG_NAME, KEY_WRONG_TEXT, None), col_haladyna is not None)
 
 
 def load_transcripts(video_ids: list[str]) -> dict[str, Transcript]:
@@ -332,7 +382,7 @@ def write_guide_sheet(sheet, guide: Guide) -> None:
 
 
 def write_rater_workbook(path: Path, questions: list[dict], transcripts: dict[str, Transcript],
-                         flaws: list[tuple[int, str, str]], guide: Guide) -> None:
+                         flaws: FlawTable, guide: Guide) -> None:
     wb = Workbook()
     wb.properties.creator = ""
     sheet = wb.active
@@ -367,16 +417,23 @@ def write_rater_workbook(path: Path, questions: list[dict], transcripts: dict[st
 
     write_guide_sheet(wb.create_sheet(SHEET_GUIDE), guide)
 
+    # Yazım maddeleri: yönergenin Bölüm 4 tablosundan, Türkçe (2026-12-14); Haladyna sütunu yalnızca tabloda varsa
     flaw_sheet = wb.create_sheet(SHEET_FLAWS)
-    _header(flaw_sheet, ["Madde", "Ad", "Kısa açıklama"])
-    for row, (number, name, text) in enumerate(flaws, 2):
+    _header(flaw_sheet, ["Madde", "Ad", "Kısa açıklama", *([HALADYNA_HEADER] if flaws.haladyna else [])])
+    for row, (number, name, text, haladyna) in enumerate(flaws.items, 2):
         flaw_sheet.cell(row, 1, number)
         _text(flaw_sheet.cell(row, 2), name)
         _text(flaw_sheet.cell(row, 3), text)
+        if flaws.haladyna:
+            _text(flaw_sheet.cell(row, 4), haladyna or "")
     # Moore vd. listesinin maddesi değil: "anahtar yanlış" kuralı (yönerge, Bölüm 4)
-    row = len(flaws) + 2
-    for column, value in ((1, KEY_WRONG_MARK), (2, KEY_WRONG_NAME), (3, KEY_WRONG_TEXT)):
+    row = len(flaws.items) + 2
+    name, text, haladyna = flaws.key_wrong
+    for column, value in ((1, KEY_WRONG_MARK), (2, name), (3, text)):
         _text(flaw_sheet.cell(row, column), value)
+    if flaws.haladyna:
+        _text(flaw_sheet.cell(row, 4), haladyna or "")
+        flaw_sheet.column_dimensions["D"].width = 22
     flaw_sheet.column_dimensions["B"].width = 34
     flaw_sheet.column_dimensions["C"].width = 80
 
@@ -430,7 +487,7 @@ def export(paths: list[Path], seed: int, out_dir: Path, key_dir: Path, video_inf
     key = build_key(questions, unproduced, seed, version, sorted({Path(p).name for p in paths}),
                     read_video_info(video_info_path), guide)
     transcripts = load_transcripts(sorted({q["video_id"] for q in questions}))
-    flaws = read_flaws()
+    flaws = read_flaws(guide_path)  # aynı yönergenin Bölüm 4 tablosu
 
     targets = [Path(out_dir) / name for name in RATER_FILES]
     for target in targets:
@@ -455,7 +512,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--anahtar-cikti", type=Path, required=True, help="Anahtar dosyasının klasörü; değerlendiricilere verilmez")
     parser.add_argument("--istem-surumu", help="Girdide birden çok sürüm varsa seçilecek sürüm (ör. questions-v3)")
     parser.add_argument("--yonerge", type=Path, default=GUIDE_FILE,
-                        help="Değerlendirme yönergesi (md); Yönerge sayfasına yazılır. Varsayılan docs/degerlendirme-yonergesi-v1.md")
+                        help="Değerlendirme yönergesi (md); Yönerge sayfasına ve Yazım maddeleri sayfasına (Bölüm 4) yazılır. "
+                             "Varsayılan docs/degerlendirme-yonergesi-v2.md")
     args = parser.parse_args(argv)
     try:
         # Girdi aranmadan önce: depo içi çıktı klasörü hiçbir dosya oluşmadan reddedilir
