@@ -255,7 +255,7 @@ def run(teacher_path: Path, joint_path: Path, subset_path: Path, key_path: Path,
     printable = {**result, "distributions": [{**d, "categories": [{**c, "category": _show(c["category"])} for c in d["categories"]]}
                                              for d in result["distributions"]]}
     write_json(out_dir / JSON_FILE, printable)
-    (out_dir / REPORT_FILE).write_text(render(result), encoding="utf-8")
+    (out_dir / REPORT_FILE).write_text(render(result), encoding="utf-8", newline="\n")
     return result
 
 

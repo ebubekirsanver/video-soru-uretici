@@ -28,8 +28,10 @@ from test_intake import set_application
 
 # Değişiklikten önceki kodla (2026-12-14, export.py'de "Yazım maddeleri" İngilizce adlarla) aynı girdiyle
 # --yonerge v1 üretiminden alınan parmak izleri: "Yazım maddeleri" dışındaki sayfalar ve anahtar dosyası.
+# Anahtarın önceki değeri (a35d4ff2…) Windows'ta CRLF ile yazılmış dosyanın özetiydi; içerik aynı, yalnızca satır
+# sonları farklı. 2026-12-16'dan beri dosyalar LF ile yazılıyor.
 OLD_V1_SHEETS_DIGEST = "932c7d13029cf4dd4fab711b434bfde252a750a489255350e9e5436f4a98cb38"
-OLD_V1_KEY_DIGEST = "a35d4ff27d6c028397407b3e91f383179069ccba3923e0f9b78ff8070f3f7c1a"
+OLD_V1_KEY_DIGEST = "24ea3da16d13382ebbe42ddd8ee5236c4bb0010472a366a64489cb863b47b737"
 
 
 def sheets_digest(path, skip=(SHEET_FLAWS,)):

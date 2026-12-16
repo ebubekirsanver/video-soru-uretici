@@ -237,7 +237,7 @@ def run(a_path: Path, b_path: Path, key_path: Path, out_dir: Path, alpha: float 
     out_dir.mkdir(parents=True, exist_ok=True)
     result = {"alpha": alpha, "method": METHOD_NOTE, "ac1_method": AC1_NOTE, "kappas": kappas, "problems": problems, "disagreements": rows}
     write_json(out_dir / "uyum.json", result)
-    (out_dir / "uyum-raporu.md").write_text(render_report(kappas, problems, rows, alpha), encoding="utf-8")
+    (out_dir / "uyum-raporu.md").write_text(render_report(kappas, problems, rows, alpha), encoding="utf-8", newline="\n")
     write_disagreements(out_dir / "anlasmazliklar.xlsx", rows, a_path)
     write_joint_template(out_dir / "ortak-etiket-sablonu.xlsx", a_path)
     return result

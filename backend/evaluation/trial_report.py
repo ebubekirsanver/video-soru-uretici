@@ -590,7 +590,7 @@ def run(a_path: Path, b_path: Path, key_path: Path, out_dir: Path, alpha: float 
     result = build(a_path, b_path, key_path, alpha, sure_a, sure_b, joint_bloom)
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / REPORT_FILE).write_text(render(result), encoding="utf-8")
+    (out_dir / REPORT_FILE).write_text(render(result), encoding="utf-8", newline="\n")
     write_appendix(out_dir / APPENDIX_FILE, result, a_path)
     return result
 

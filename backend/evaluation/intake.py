@@ -226,7 +226,7 @@ def _append(path: Path, row: dict) -> None:
     assert json.dumps(data["satirlar"][:-1], ensure_ascii=False) == before  # yalnızca ekleme
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + ".gecici")
-    temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8", newline="\n")
     os.replace(temporary, path)
 
 

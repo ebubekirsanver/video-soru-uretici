@@ -357,7 +357,7 @@ def save(path: Path, data: dict) -> None:
         print(f"  gizli bilgi uyarısı ({len(data[WARNINGS_FIELD])}): "
               + ", ".join(sorted({w['desen'] for w in data[WARNINGS_FIELD]})) + f"; ayrıntı {WARNINGS_FIELD} alanında")
     temp = path.with_suffix(".json.yaziliyor")
-    temp.write_text(text, encoding="utf-8")
+    temp.write_text(text, encoding="utf-8", newline="\n")
     temp.replace(path)
 
 
@@ -508,7 +508,7 @@ def write_summary(out_dir: Path, videos: list[tuple[str, str]]) -> Path:
     if hits:
         raise SecretFound(f"{SUMMARY_FILE}: gizli bilgi deseni bulundu ({', '.join(hits)}); yazılmadı.")
     path = out_dir / SUMMARY_FILE
-    path.write_text(text, encoding="utf-8")
+    path.write_text(text, encoding="utf-8", newline="\n")
     return path
 
 

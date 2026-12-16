@@ -432,7 +432,7 @@ def run(joint_path: Path, key_path: Path, out_dir: Path, alpha: float = DEFAULT_
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     write_json(out_dir / "analiz.json", result)
-    (out_dir / "analiz-raporu.md").write_text(render_report(result, problems), encoding="utf-8")
+    (out_dir / "analiz-raporu.md").write_text(render_report(result, problems), encoding="utf-8", newline="\n")
     return result
 
 

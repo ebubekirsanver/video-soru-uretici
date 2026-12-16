@@ -1342,3 +1342,19 @@ RAG koşulunun (AS1) altyapısı kuruldu. API, istemler, soru üretimi ve fronte
   - Haladyna kural numaraları ikincil kaynaktan alındı (yönerge v2, Bölüm 7).
   - Deneme dosyaları yeniden üretilirse "Yazım maddeleri" sayfası dağıtılan dosyadan farklı olur (adlar Türkçe).
   - Yönergede Bölüm 4 madde tablosu yoksa export artık durur.
+
+## 2026-12-16: Betiklerin yazdığı dosyalarda satır sonu sabitlendi
+- **Ne yapıldı:**
+  - `backend/evaluation/` ve `backend/experiment/` altında metin dosyası yazan sekiz yere `newline="\n"` eklendi: `common.write_json` (anahtar dahil JSON dosyaları), `intake.py` (teslim kaydı), `agreement.py`, `analysis.py`, `trial_report.py` ve `validity.py` raporları, `experiment/ana_deney.py` (sonuç dosyası ve üretim özeti). `subset.py` zaten LF yazıyordu, değişmedi.
+  - `tests/test_yonerge_v2.py` içindeki beklenen anahtar özeti (`OLD_V1_KEY_DIGEST`) dosyanın LF ile yazılmış hâlinin özetiyle değiştirildi.
+- **Neden:** Hafta-8 geri bildirimi: `test_export_v1_same_as_before_except_flaw_sheet` Windows'ta geçiyor, Linux'ta kalıyordu. Windows'ta satır sonları CRLF yazıldığı için aynı içeriğin SHA-256 özeti işletim sistemine göre değişiyordu.
+- **Nasıl doğrulandı:**
+  - Yeni `tests/test_satir_sonu.py` (3 test): `write_json` çıktısında, satır eklendikten sonra teslim kaydında ve deneme raporunda CRLF yok.
+  - Eski yazma davranışı geçici olarak taklit edildiğinde bu üç test ve anahtar özeti testi Windows'ta başarısız oldu; düzeltmeyle geçiyor.
+  - `OLD_V1_SHEETS_DIGEST` değişmedi ve testi geçiyor.
+  - `pytest` geçti (775 test; `test_ana_deney_dondurma.py` dahil).
+- **Bilinen sınırlar:**
+  - Testler yalnızca Windows'ta çalıştırıldı; Linux'ta yeniden çalıştırılmadı.
+  - `backend/app/` kapsam dışı: `runs.py` ve `transcript_cache.py` git dışı kayıtları eskisi gibi yazıyor.
+  - Daha önce üretilmiş anahtar, ortak karar ve teslim kaydı dosyaları yeniden üretilmedi; kayıtlı özetleri geçerli. Bu dosyalar Windows'ta yeniden üretilirse içerik aynı kalsa da özet farklı çıkar.
+  - `docs/bulgular/` altındaki betikler (`pilot-1.py`, `pilot-2.py`, `video-secimi/secim.py`) kapsam dışıydı; satır sonunu hâlâ işletim sistemi belirliyor.
