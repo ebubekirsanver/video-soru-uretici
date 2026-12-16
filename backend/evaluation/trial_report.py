@@ -10,7 +10,8 @@ yeniden kullanır; onlara ek olarak şunları verir:
 - cevaplanabilirlikte (1-5) 5×5 çapraz tablo (satır A, sütun B), ayrışan soru sayısı ve en sık
   ayrışan üç puan çifti (2026-12-12),
 - --ortak-bloom verilirse (yazılı tartışma bittikten sonra, 2026-12-12) hedef düzey × uzlaşılan düzey
-  matrisi ve hedefe uyum özeti (bkz. target_comparison),
+  matrisi ve hedefe uyum özeti (bkz. target_comparison); Hatırlama dışı hedefler, ortak kararların yönü ve
+  duyarlılık satırları (2026-12-16; bkz. joint_directions, target_sensitivity),
 - yazım maddeleri (1-19 ve A) bazında yalnız A / yalnız B / ikisi birlikte sayıları,
 - birincil (A kuralıyla) ve ek (yalnızca 19 madde) kabul edilebilirlik,
 - puanlama süresi (--sure-a / --sure-b),
@@ -86,6 +87,10 @@ UPPER_TARGETS = BLOOM_LEVELS[2:]  # Uygulama, Çözümleme, Değerlendirme, Yara
 LOWER_LEVELS = BLOOM_LEVELS[:2]  # Hatırlama, Anlama
 TARGET_TITLE = "Hedef düzey ile uzlaşılan düzey"
 TARGET_SHEET = "Hedef ve uzlaşılan düzey"  # Excel sayfa adı en çok 31 karakter
+SENSITIVITY_TITLE = "Duyarlılık: ayrışan sorularda başka etiket kullanılırsa"
+SENSITIVITY_HEADERS = ["Ayrışan sorularda kullanılan etiket", "Hedefe uyan (üretilen sorular)", "Hedefe uyan (bütün konular)"]
+SENSITIVITY_NOTE = ("Bu satırlar, sonucun yazılı tartışma kararlarına ne kadar bağlı olduğunu gösterir. İki değerlendiricinin "
+                    "aynı düzeyi verdiği sorularda her satırda o düzey kullanılır.")
 ANSWERABLE_SCORES = [1, 2, 3, 4, 5]  # cevaplanabilirlik ölçeği (labels.py: 1-5 arası tam sayı)
 SESSION_RE = re.compile(r"(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})\s*/\s*(\d+)")
 SESSION_FORMAT = "SS:DD-SS:DD/soru sayısı, oturumlar noktalı virgülle (ör. 14:00-15:10/35; 20:30-21:25/34)"
@@ -291,10 +296,44 @@ def target_comparison(key: dict, agreed: dict[str, str], decided: int, sha256: s
     for info in unproduced:
         matrix[info["bloom_target"]][UNPRODUCED_COLUMN] += 1
     produced = len(agreed)
+    recall = BLOOM_LEVELS[0]
+    recall_hits = matrix[recall][recall]
+    beyond_recall = produced - sum(matrix[recall][g] for g in BLOOM_LEVELS)  # hedefi Hatırlama olmayan üretilen soru
     return {"sha256": sha256, "decided": decided, "matrix": matrix, "unproduced": len(unproduced),
             "produced": wilson(hits, produced, alpha), "all_topics": wilson(hits, produced + len(unproduced), alpha),
             "upper_total": upper_total, "upper_to_lower": upper_low,
-            "lower": lower, "same": hits, "higher": higher}
+            "lower": lower, "same": hits, "higher": higher,
+            "beyond_recall": wilson(hits - recall_hits, beyond_recall, alpha), "recall_hits": recall_hits}
+
+
+def joint_directions(a: dict[str, Label], b: dict[str, Label], decisions: dict[str, str]) -> dict[str, int]:
+    """Ayrışan sorularda ortak karar iki etiketten düşük olanı mı, yüksek olanı mı, başka bir düzeyi mi seçti."""
+    counts = {"lower": 0, "higher": 0, "other": 0}
+    for item_id, level in decisions.items():
+        low, high = sorted((a[item_id].bloom, b[item_id].bloom), key=BLOOM_LEVELS.index)
+        counts["lower" if level == low else "higher" if level == high else "other"] += 1
+    return counts
+
+
+def target_sensitivity(key: dict, a: dict[str, Label], b: dict[str, Label], agreed: dict[str, str], alpha: float) -> list[dict]:
+    """Ayrışan sorularda ortak karar yerine başka etiket kullanılırsa hedefe uyum.
+
+    İki değerlendirici aynı düzeyi verdiyse dört satırda da o düzey kullanılır (a = b = yüksek olan =
+    uzlaşılan). Paydalar target_comparison ile aynı.
+    """
+    choices = [
+        ("Ortak karar", agreed),
+        ("Yalnız değerlendirici A", {i: a[i].bloom for i in agreed}),
+        ("Yalnız değerlendirici B", {i: b[i].bloom for i in agreed}),
+        ("İki etiketten yüksek olan", {i: max(a[i].bloom, b[i].bloom, key=BLOOM_LEVELS.index) for i in agreed}),
+    ]
+    produced, topics = len(agreed), len(agreed) + len(key.get("unproduced", []))
+    rows = []
+    for name, levels in choices:
+        hits = sum(level == key["questions"][i]["bloom_target"] for i, level in levels.items())
+        rows.append({"name": name, "levels": levels, "produced": wilson(hits, produced, alpha),
+                     "all_topics": wilson(hits, topics, alpha)})
+    return rows
 
 
 def guide_for_key(key: dict) -> Path:
@@ -397,7 +436,10 @@ def build(a_path: Path, b_path: Path, key_path: Path, alpha: float = DEFAULT_ALP
     target = None
     if decisions is not None:
         joint, sha256 = decisions
-        target = target_comparison(key, agreed_bloom(a, b, ids, joint), len(joint), sha256, alpha)
+        agreed = agreed_bloom(a, b, ids, joint)
+        target = {**target_comparison(key, agreed, len(joint), sha256, alpha),
+                  "directions": joint_directions(a, b, joint),
+                  "sensitivity": target_sensitivity(key, a, b, agreed, alpha)}
     return {
         "alpha": alpha,
         "question_count": len(ids),
@@ -511,6 +553,24 @@ def _rate(w: dict, level: int) -> str:
     return f"{w['k']} / {w['n']} ({num(w['rate'])}; %{level} GA (Wilson) {interval(w['ci_low'], w['ci_high'])})"
 
 
+def _target_extra(target: dict, level: int) -> list[tuple[str, str]]:
+    """Özete 2026-12-16'da eklenen satırlar (açıklama, değer); rapor ve Excel aynı satırları kullanır."""
+    ways, recall = target["directions"], BLOOM_LEVELS[0]
+    return [
+        (f"Hedefi {recall} dışında olan üretilen soru", str(target["beyond_recall"]["n"])),
+        (f"Hedefi {recall} dışında olan sorulardan uzlaşılan düzeyi hedefle aynı olan", _rate(target["beyond_recall"], level)),
+        (f"Hedefe uyan sorulardan hedefi {recall} olan", f"{target['recall_hits']} / {target['same']}"),
+        ("Ayrışan soru", str(target["decided"])),
+        ("Ortak kararın iki etiketten düşük olanı seçtiği soru", str(ways["lower"])),
+        ("Ortak kararın iki etiketten yüksek olanı seçtiği soru", str(ways["higher"])),
+        ("Ortak kararın iki etiketten farklı bir düzeyi seçtiği soru", str(ways["other"])),
+    ]
+
+
+def _sensitivity_rows(target: dict, level: int) -> list[list[str]]:
+    return [[r["name"], _rate(r["produced"], level), _rate(r["all_topics"], level)] for r in target["sensitivity"]]
+
+
 def _target_section(target: dict, level: int) -> list[str]:
     """Hedef düzey ile uzlaşılan düzey bölümü (yalnızca --ortak-bloom ile). Koşul bilgisi yoktur."""
     lines = ["", f"## {TARGET_TITLE}", "",
@@ -530,6 +590,9 @@ def _target_section(target: dict, level: int) -> list[str]:
               f"bunlardan uzlaşılan düzeyi {LOWER_LEVELS[0]} ya da {LOWER_LEVELS[1]} olan: {target['upper_to_lower']}.",
               f"- Uzlaşılan düzey hedeften düşük: {target['lower']}, aynı: {target['same']}, yüksek: {target['higher']} "
               f"(üretilen {produced} soru; düzey sırası {' < '.join(BLOOM_LEVELS)})."]
+    lines += [f"- {text}: {value}." for text, value in _target_extra(target, level)]
+    lines += ["", f"### {SENSITIVITY_TITLE}", "", *table(SENSITIVITY_HEADERS, _sensitivity_rows(target, level)), "",
+              SENSITIVITY_NOTE]
     return lines
 
 
@@ -562,9 +625,12 @@ def write_appendix(path: Path, result: dict, a_path: Path) -> None:
            [[x, *(answer[x][y] for y in ANSWERABLE_SCORES)] for x in ANSWERABLE_SCORES])
     if result.get("target"):
         columns = [*BLOOM_LEVELS, UNPRODUCED_COLUMN]
-        target = result["target"]["matrix"]
-        _sheet(wb, TARGET_SHEET, ["Hedef \\ Uzlaşılan", *columns], [[t, *(target[t][g] for g in columns)] for t in BLOOM_LEVELS],
-               {"A": 16})
+        target, level = result["target"]["matrix"], round((1 - result["alpha"]) * 100)
+        # Matrisin altına: özet satırları ve duyarlılık tablosu (2026-12-16)
+        extra = [[], *(list(row) for row in _target_extra(result["target"], level)),
+                 [], SENSITIVITY_HEADERS, *_sensitivity_rows(result["target"], level), [], [SENSITIVITY_NOTE]]
+        _sheet(wb, TARGET_SHEET, ["Hedef \\ Uzlaşılan", *columns],
+               [*([t, *(target[t][g] for g in columns)] for t in BLOOM_LEVELS), *extra], {"A": 45, "B": 32, "C": 32})
     texts = question_texts(a_path)
     _sheet(wb, "Anlaşmazlıklar", [COL_ID, COL_QUESTION, "Alan", "Değerlendirici A", "Değerlendirici B"],
            [[d["id"], texts.get(d["id"], ""), d["field"], d["a"], d["b"]] for d in result["disagreements"]],

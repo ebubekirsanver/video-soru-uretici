@@ -94,6 +94,24 @@ Satır anahtardaki hedef Bloom düzeyi, sütun uzlaşılan düzeydir. Uzlaşıla
 - Hedefe uyan soru, bütün konular içinde (üretilemeyen konu uyumsuz sayılır; AS2'deki birincil kural): 14 / 72 (0,194; %95 GA (Wilson) [0,120; 0,300]).
 - Hedefi Uygulama, Çözümleme, Değerlendirme ya da Yaratma olan soru: 45; bunlardan uzlaşılan düzeyi Hatırlama ya da Anlama olan: 38.
 - Uzlaşılan düzey hedeften düşük: 55, aynı: 14, yüksek: 0 (üretilen 69 soru; düzey sırası Hatırlama < Anlama < Uygulama < Çözümleme < Değerlendirme < Yaratma).
+- Hedefi Hatırlama dışında olan üretilen soru: 57.
+- Hedefi Hatırlama dışında olan sorulardan uzlaşılan düzeyi hedefle aynı olan: 2 / 57 (0,035; %95 GA (Wilson) [0,010; 0,119]).
+- Hedefe uyan sorulardan hedefi Hatırlama olan: 12 / 14.
+- Ayrışan soru: 12.
+- Ortak kararın iki etiketten düşük olanı seçtiği soru: 12.
+- Ortak kararın iki etiketten yüksek olanı seçtiği soru: 0.
+- Ortak kararın iki etiketten farklı bir düzeyi seçtiği soru: 0.
+
+### Duyarlılık: ayrışan sorularda başka etiket kullanılırsa
+
+| Ayrışan sorularda kullanılan etiket | Hedefe uyan (üretilen sorular) | Hedefe uyan (bütün konular) |
+|---|---|---|
+| Ortak karar | 14 / 69 (0,203; %95 GA (Wilson) [0,125; 0,312]) | 14 / 72 (0,194; %95 GA (Wilson) [0,120; 0,300]) |
+| Yalnız değerlendirici A | 16 / 69 (0,232; %95 GA (Wilson) [0,148; 0,344]) | 16 / 72 (0,222; %95 GA (Wilson) [0,142; 0,331]) |
+| Yalnız değerlendirici B | 19 / 69 (0,275; %95 GA (Wilson) [0,184; 0,390]) | 19 / 72 (0,264; %95 GA (Wilson) [0,176; 0,376]) |
+| İki etiketten yüksek olan | 21 / 69 (0,304; %95 GA (Wilson) [0,208; 0,421]) | 21 / 72 (0,292; %95 GA (Wilson) [0,199; 0,405]) |
+
+Bu satırlar, sonucun yazılı tartışma kararlarına ne kadar bağlı olduğunu gösterir. İki değerlendiricinin aynı düzeyi verdiği sorularda her satırda o düzey kullanılır.
 
 ## Yazım maddeleri bazında ayrışma
 

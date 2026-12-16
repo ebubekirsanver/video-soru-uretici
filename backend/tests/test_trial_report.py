@@ -1,5 +1,6 @@
 """Deneme etiketlemesi raporu (evaluation/trial_report.py). Elle kurulmuş sahte etiketler; ağ yok."""
 
+import hashlib
 import json
 
 import pytest
@@ -466,3 +467,84 @@ def test_target_section_and_sheet_have_no_condition(target_files):
     rows = list(wb[tr.TARGET_SHEET].iter_rows(values_only=True))
     assert rows[0] == ("Hedef \\ Uzlaşılan", *BLOOM_LEVELS, tr.UNPRODUCED_COLUMN)
     assert rows[3] == (UY, 1, 0, 1, 0, 0, 0, 0)
+
+
+# --- Hatırlama dışı hedef, ortak kararların yönü, duyarlılık (2026-12-16) ------------------------
+
+
+def test_beyond_recall_summary(target_files):
+    tmp_path, a, b, key = target_files
+    result = tr.build(a, b, key, joint_bloom=joint_file(tmp_path, JOINT))
+    target = result["target"]
+    # Hedefi Hatırlama olan tek üretilen soru S04 (uzlaşılan An, uymuyor). Kalan 7 sorudan uyanlar: S02, S05, S07, S08
+    assert (target["beyond_recall"]["k"], target["beyond_recall"]["n"]) == (4, 7)
+    assert target["recall_hits"] == 0
+    # S04'ün hedefi Anlama olursa hedefi Hatırlama olan soru kalmaz; S01'inki Hatırlama olursa o da uyar
+    data = json.loads(key.read_text(encoding="utf-8"))
+    data["questions"]["S04"]["bloom_target"] = AN
+    data["questions"]["S01"]["bloom_target"] = H
+    key.write_text(json.dumps(data), encoding="utf-8")
+    changed = tr.build(a, b, key, joint_bloom=joint_file(tmp_path, JOINT))
+    assert (changed["target"]["beyond_recall"]["k"], changed["target"]["beyond_recall"]["n"]) == (5, 7)
+    assert (changed["target"]["recall_hits"], changed["target"]["same"]) == (1, 6)
+    report = tr.render(changed)
+    assert "- Hedefi Hatırlama dışında olan üretilen soru: 7." in report
+    assert "uzlaşılan düzeyi hedefle aynı olan: 5 / 7 (0,714; %95 GA (Wilson) [" in report
+    assert "- Hedefe uyan sorulardan hedefi Hatırlama olan: 1 / 6." in report
+
+
+def test_joint_directions_three_cases(target_files):
+    tmp_path, a, b, key = target_files
+    # S02 (An/Uy) -> An düşük; S03 (An/Uy) -> H ikisinden farklı; S05 (Uy/An) -> Uy yüksek; S06 (Ç/De) -> Ç düşük
+    target = tr.build(a, b, key, joint_bloom=joint_file(tmp_path, JOINT))["target"]
+    assert target["directions"] == {"lower": 2, "higher": 1, "other": 1}
+    report = tr.render(tr.build(a, b, key, joint_bloom=joint_file(tmp_path, JOINT)))
+    assert "- Ayrışan soru: 4." in report
+    assert "düşük olanı seçtiği soru: 2." in report and "yüksek olanı seçtiği soru: 1." in report
+    assert "farklı bir düzeyi seçtiği soru: 1." in report
+
+
+def test_target_sensitivity_rows(target_files):
+    tmp_path, a, b, key = target_files
+    result = tr.build(a, b, key, joint_bloom=joint_file(tmp_path, JOINT))
+    joint, only_a, only_b, highest = result["target"]["sensitivity"]
+    assert [r["name"] for r in result["target"]["sensitivity"]] == \
+        ["Ortak karar", "Yalnız değerlendirici A", "Yalnız değerlendirici B", "İki etiketten yüksek olan"]
+    # Hedefler: S02 An, S03 Ç, S05 Uy, S06 De. Aynı düzey verilenlerden S07 ve S08 her satırda uyar.
+    # Ortak: S02, S05; A (An, An, Uy, Ç): S02, S05; B (Uy, Uy, An, De): S06; yüksek (Uy, Uy, Uy, De): S05, S06
+    assert [r["produced"]["k"] for r in (joint, only_a, only_b, highest)] == [4, 4, 3, 4]
+    split = ("S02", "S03", "S05", "S06")
+    assert [only_a["levels"][i] for i in split] == [AN, AN, UY, CO]
+    assert [only_b["levels"][i] for i in split] == [UY, UY, AN, DE]
+    assert [highest["levels"][i] for i in split] == [UY, UY, UY, DE]
+    assert all(r["produced"]["n"] == 8 and r["all_topics"]["n"] == 10 and r["all_topics"]["k"] == r["produced"]["k"]
+               for r in result["target"]["sensitivity"])
+    # İki değerlendiricinin aynı düzeyi verdiği sorularda dört satır aynı etiketi kullanır
+    for item_id, level in {"S01": H, "S04": AN, "S07": DE, "S08": YA}.items():
+        assert {r["levels"][item_id] for r in result["target"]["sensitivity"]} == {level}
+    report = tr.render(result)
+    assert f"### {tr.SENSITIVITY_TITLE}" in report and tr.SENSITIVITY_NOTE in report
+    assert "| Yalnız değerlendirici B | 3 / 8 (0,375; " in report
+
+
+def test_target_sheet_has_new_rows(target_files):
+    tmp_path, a, b, key = target_files
+    result = tr.run(a, b, key, tmp_path / "rapor", joint_bloom=joint_file(tmp_path, JOINT))
+    wb = load_workbook(tmp_path / "rapor" / tr.APPENDIX_FILE)
+    rows = [tuple(v for v in row if v is not None) for row in wb[tr.TARGET_SHEET].iter_rows(values_only=True)]
+    for row in [*tr._target_extra(result["target"], 95), tr.SENSITIVITY_HEADERS, *tr._sensitivity_rows(result["target"], 95)]:
+        assert tuple(row) in rows
+    assert (tr.SENSITIVITY_NOTE,) in rows
+
+
+# 2026-12-16 eklerinden önceki kodla, aynı girdiyle (--ortak-bloom yok, v1 yönergesi) üretilen raporun özeti
+OLD_PLAIN_REPORT_DIGEST = "0c90fc9f1052dfc6240a4880df0ed46b650f16c85ce22b54f8fc39cb91fb1991"
+
+
+def test_report_without_joint_bloom_same_as_before(target_files):
+    tmp_path, a, b, key = target_files
+    data = json.loads(key.read_text(encoding="utf-8"))
+    data["guide"] = {"file": "degerlendirme-yonergesi-v1.md"}
+    key.write_text(json.dumps(data), encoding="utf-8")
+    report = tr.render(tr.build(a, b, key))
+    assert hashlib.sha256(report.encode("utf-8")).hexdigest() == OLD_PLAIN_REPORT_DIGEST

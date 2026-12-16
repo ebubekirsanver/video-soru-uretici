@@ -11,7 +11,7 @@ Dosyalar ve yönerge 30 Kasım 2026'da, açılış görüşmesiyle birlikte What
 - Değerlendirici A: Teslim edilen dosya dağıtılan dosya değil. Araçla 2 Aralık 2026 16:26'da (Türkiye saati) sıfırdan oluşturulmuş; bu yüzden Yönerge ve transkript sayfaları yok ve "Yazım maddeleri" sayfasının adı "Yazım Hataları". SHA-256: `b55d8d4a1997d3aedea9593e7af576417f46a57d9df98055b4d1eb341855a808`.
 - Değerlendirici B: Teslim edilen dosya dağıtılan dosyanın kendisi; araçla 2 Aralık 2026 14:11'de yeniden kaydedilmiş. SHA-256 (teslim edildiği hâliyle): `e9132ea50a1c2b4883ccbddc81c818ccdd37080aff18296ee783b9d3363977cd`. S005'teki cevaplanabilirlik puanı (2), "anahtar yanlış" işaretiyle çeliştiği için değerlendiricinin talimatıyla proje öğrencisi tarafından yönergeye uygun olarak 1'e düzeltildi; başka hiçbir hücre değiştirilmedi (iki dosya hücre hücre karşılaştırıldı; tek fark Sorular sayfası N7); analizde kullanılan dosyanın SHA-256 özeti: `7150827b614894a17c54ea46475c28cfbe3954359b1dce6e30dfd637fe29d3e8`.
 
-Ana deneyde bu durum tekrarlanmayacak: değerlendiriciler puanlamayı dağıtılan Excel dosyasında yapacak, dosya teslim anında SHA-256 özetiyle kaydedilecek ve bir düzeltme gerekirse değerlendiricinin kendisi yapacak (kurallar Aralık sonuna kadar ana deney protokolüne eklenecek).
+Ana deneyde bu durum tekrarlanmayacak: değerlendiriciler puanlamayı dağıtılan Excel dosyasında yapacak, dosya teslim anında SHA-256 özetiyle kaydedilecek ve bir düzeltme gerekirse değerlendiricinin kendisi yapacak (kurallar 12 Aralık 2026'da [ana deney protokolüne](../../ana-deney-protokolu.md) eklendi).
 
 ### Yazılı tartışmaya giden 24 anlaşmazlığın seçimi
 
@@ -57,3 +57,11 @@ Transkriptler yerel önbellekten okundu; YouTube'a istek atılmadı. `--yonerge`
 [deneme-raporu.md](deneme-raporu.md): tartışmadan önceki etiketlerle `evaluation/trial_report.py` çıktısı (ölçüt bazında uyum, kappa ve AC1, en çok ayrışılan ölçüt, yazım maddeleri bazında ayrışma, kabul edilebilirlik, puanlama süresi). Soru metni, soru kimliği ve koşul bilgisi içermez; hedef Bloom düzeyi yalnızca "Hedef düzey ile uzlaşılan düzey" bölümünde, koşul ayrımı olmadan yer alır. Depoya kopyalanmadan önce gizli bilgi için tarandı. Soru kimliği ve metni içeren ek dosya (`deneme-raporu-ek.xlsx`) depo dışında kalır.
 
 2026-12-12'de rapora, yazılı tartışma bittikten sonra "Hedef düzey ile uzlaşılan düzey" bölümü eklendi (`--ortak-bloom`). Uzlaşılan düzey, iki değerlendirici aynı düzeyi verdiyse o düzey, Bloom'da ayrışan 12 soruda ise yazılı tartışmanın ortak kararıdır (`ortak-bloom.json`, depo dışında; SHA-256 `c535cab911208c20d665b5864ab864d160f107969762a7a770198ff8d4ae6bbe`).
+
+Raporu üreten komut (`backend` klasöründen; dosyalar depo dışında olduğu için yalnızca adları yazıldı):
+
+```
+python -m evaluation.trial_report --a degerlendirici-A.xlsx --b degerlendirici-B.xlsx --anahtar anahtar.json --cikti <depo-dışı-klasör> --sure-a "13:15-14:13/35; 14:40-15:27/34" --sure-b "19:40-20:35/25; 21:05-21:55/24; 11:15-11:55/20" --ortak-bloom ortak-bloom.json
+```
+
+`degerlendirici-A.xlsx` ve `degerlendirici-B.xlsx` teslim edilen dosyalardır (B, S005 düzeltmesinden sonraki hâli); özetleri "Teslim edilen dosyaların kaynağı" bölümündedir. Anahtar dosyasının (`anahtar.json`) SHA-256 özeti: `833fbc900671e2bcbd2687ea25f298997c9d35ebfd8c44c806eb7d194a8d99f5` (2026-12-16'da hesaplandı).

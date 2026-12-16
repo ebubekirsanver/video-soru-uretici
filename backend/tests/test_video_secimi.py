@@ -302,6 +302,19 @@ def test_md_rebuild_refuses_without_json(tmp_path, monkeypatch):
     assert not (tmp_path / "secim.md").exists()
 
 
+def test_outputs_written_with_lf(tmp_path):
+    # Satır sonu işletim sistemine göre değişmemeli (2026-12-16); Windows'ta anlamlı
+    result = piped_result(tmp_path)
+    secim.write_outputs(result, tmp_path)
+    for name in ("secim.json", "secim.md"):
+        data = (tmp_path / name).read_bytes()
+        assert b"\n" in data and b"\r\n" not in data
+    (tmp_path / "secim.md").write_bytes(b"eski\r\n")
+    secim.rebuild_md(tmp_path)
+    data = (tmp_path / "secim.md").read_bytes()
+    assert b"\n" in data and b"\r\n" not in data
+
+
 def test_real_secim_md_matches_json_and_notes():
     # Depodaki secim.md, secim.json ve secim-notlar.md'den yeniden üretilenle aynı olmalı
     here = secim.HERE

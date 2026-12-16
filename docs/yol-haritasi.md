@@ -186,6 +186,8 @@ Danışmanın Hafta-1 geri bildiriminden sonra literatür değerlendirmesi yenid
   - **Dosya biçimi denetimi ve teslim kaydı (kod ve testler):** yapıldı (2026-12-12).
   - **Yönerge 2. sürüm (17–25 Aralık):** taslak yazıldı (2026-12-14); üçüncü puanlayıcıyla okunduktan ve Haladyna numaraları makaleyle karşılaştırıldıktan sonra dondurulacak.
   - **Yönergenin üçüncü puanlayıcıyla okunması:** yönerge 2. sürümden sonra.
+- **Hafta-8 geri bildirimi (2026-12-16):**
+  - **AS2 duyarlılık satırları (Bahar 5–6, puanlamadan önce):** deneme raporuna eklenen duyarlılık satırları (ayrışan sorularda ortak karar, yalnız değerlendirici A, yalnız değerlendirici B, iki etiketten yüksek olan) ana deneyin AS2 analizinde (`backend/evaluation/analysis.py`) de verilecek. Henüz yapılmadı.
 - **İstem (2026-11-04):** Pilot 2'den sonra ana deney istemi `questions-v3` olarak donduruldu (git etiketi `istem-v3-ana-deney`); `questions-v4` kullanılmayacak. Gerekçe: docs/bulgular/pilot-2/pilot-2.md, "Karar".
 
 ### İkincil deneyler

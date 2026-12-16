@@ -267,7 +267,7 @@ def read_notes(out_dir: Path) -> str | None:
 def write_outputs(result: dict, out_dir: Path) -> None:
     md = render(result, read_notes(out_dir))
     for name, text in (("secim.json", json.dumps(result, ensure_ascii=False, indent=2)), ("secim.md", md)):
-        with (out_dir / name).open("x", encoding="utf-8") as f:
+        with (out_dir / name).open("x", encoding="utf-8", newline="\n") as f:
             f.write(text)
 
 
@@ -278,7 +278,7 @@ def rebuild_md(out_dir: Path) -> Path:
         raise SelectionError("secim.json yok; secim.md yeniden üretilemez.")
     result = json.loads(source.read_text(encoding="utf-8"))
     target = out_dir / "secim.md"
-    with target.open("w", encoding="utf-8") as f:
+    with target.open("w", encoding="utf-8", newline="\n") as f:
         f.write(render(result, read_notes(out_dir)))
     return target
 

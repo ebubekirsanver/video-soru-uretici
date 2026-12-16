@@ -1354,7 +1354,37 @@ RAG koşulunun (AS1) altyapısı kuruldu. API, istemler, soru üretimi ve fronte
   - `OLD_V1_SHEETS_DIGEST` değişmedi ve testi geçiyor.
   - `pytest` geçti (775 test; `test_ana_deney_dondurma.py` dahil).
 - **Bilinen sınırlar:**
-  - Testler yalnızca Windows'ta çalıştırıldı; Linux'ta yeniden çalıştırılmadı.
+  - Testler yalnızca Windows'ta çalıştırıldı; Linux'ta yeniden çalıştırılmadı (sonradan çalıştırıldı, aşağıdaki nota bakın).
   - `backend/app/` kapsam dışı: `runs.py` ve `transcript_cache.py` git dışı kayıtları eskisi gibi yazıyor.
   - Daha önce üretilmiş anahtar, ortak karar ve teslim kaydı dosyaları yeniden üretilmedi; kayıtlı özetleri geçerli. Bu dosyalar Windows'ta yeniden üretilirse içerik aynı kalsa da özet farklı çıkar.
   - `docs/bulgular/` altındaki betikler (`pilot-1.py`, `pilot-2.py`, `video-secimi/secim.py`) kapsam dışıydı; satır sonunu hâlâ işletim sistemi belirliyor.
+- **Not (Linux):** Testler temiz bir Linux ortamında da çalıştırıldı: 774 geçti, 1 atlandı (yalnızca Windows'ta anlamlı olan `test_alt_kume.py` testi), başarısız test yok.
+
+## 2026-12-16: Hedef düzey özetine duyarlılık satırları; seçim betiğinde satır sonu
+- **Ne yapıldı:**
+  - `evaluation/trial_report.py`: yalnızca `--ortak-bloom` ile üretilen "Hedef düzey ile uzlaşılan düzey" bölümüne yeni satırlar eklendi. Var olan tablo ve özet satırları değişmedi.
+    - Hedefi Hatırlama dışında olan sorular ve bunlardan hedefe uyanlar; hedefe uyanlardan hedefi Hatırlama olanlar.
+    - Ortak kararın iki etiketten düşük olanını, yüksek olanını ya da farklı bir düzeyi seçtiği soru sayıları.
+    - Duyarlılık tablosu: ayrışan sorularda ortak karar, yalnız A, yalnız B ya da iki etiketten yüksek olan kullanılırsa hedefe uyum.
+    - Aynı satırlar ek Excel'de "Hedef ve uzlaşılan düzey" sayfasında, matrisin altında.
+  - `docs/bulgular/degerlendirme-denemesi-2/deneme-raporu.md` yeniden üretildi.
+  - `docs/bulgular/video-secimi/secim.py`: dosya yazan iki `open` çağrısına `newline="\n"` eklendi. Betik yeniden çalıştırılmadı; 17 Kasım'da üretilen `secim.json` ve `secim.md` değişmedi.
+  - Deneme README'sinde ham veri kurallarının protokole eklendiği tarih düzeltildi (12 Aralık 2026).
+  - Deneme README'sine deneme raporunu üreten komutun tamamı (depo dışındaki dosyalar yalnızca adlarıyla) ve anahtar dosyasının SHA-256 özeti eklendi.
+  - `CLAUDE.md`'deki Hafta-3 cümlesi düzeltildi: seçim betiği 17 Kasım 2026'da çalıştırıldı, `secim.json` depoda.
+  - Yol haritasına not: aynı duyarlılık satırları ana deneyin AS2 analizinde de verilecek (Bahar 5–6, puanlamadan önce).
+- **Neden:** Hafta-8 geri bildirimi. Hedefe uyan soruların çoğunun hedefi Hatırlama; ayrıca sonucun yazılı tartışma kararlarına ne kadar bağlı olduğu görülmeli.
+- **Sonuç (deneme verisi, üretilen 69 soru):**
+  - Hedefi Hatırlama dışında olan 57 sorudan 2'si hedefe uyuyor; hedefe uyan 14 sorunun 12'sinin hedefi Hatırlama.
+  - Ayrışan 12 sorunun hepsinde ortak karar iki etiketten düşük olanı.
+  - Hedefe uyan: ortak karar 14, yalnız A 16, yalnız B 19, iki etiketten yüksek olan 21.
+- **Nasıl doğrulandı:**
+  - Değerlendirici dosyalarının ve ortak karar dosyasının SHA-256 özetleri README'dekilerle aynı; çalıştırmadan sonra da değişmedi.
+  - Sayılar danışmanın elle hesapladığı değerlerle aynı.
+  - Depodaki raporun farkı yalnızca 18 yeni satır. `--ortak-bloom` verilmeden üretilen gerçek rapor önceki kodun çıktısıyla bayt bayt aynı.
+  - Altı yeni test: Hatırlama dışı satırı, ortak kararın üç yönü, duyarlılık satırları, Excel sayfası, `--ortak-bloom` olmadan raporun değişmemesi (önceki koddan alınan özetle) ve `secim.py` çıktısında CRLF olmaması.
+  - `pytest` geçti (781 test, Windows).
+- **Bilinen sınırlar:**
+  - Deneme sonuçları ana deneye girmez.
+  - `analysis.py`'de duyarlılık satırları henüz yok.
+  - Anahtar dosyasının SHA-256 özeti rapor üretilirken README'de yazılı değildi, bu yüzden önceki bir kayıtla karşılaştırılamadı; özet README'ye 2026-12-16'da eklendi.
