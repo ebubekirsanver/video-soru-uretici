@@ -1388,3 +1388,8 @@ RAG koşulunun (AS1) altyapısı kuruldu. API, istemler, soru üretimi ve fronte
   - Deneme sonuçları ana deneye girmez.
   - `analysis.py`'de duyarlılık satırları henüz yok.
   - Anahtar dosyasının SHA-256 özeti rapor üretilirken README'de yazılı değildi, bu yüzden önceki bir kayıtla karşılaştırılamadı; özet README'ye 2026-12-16'da eklendi.
+
+## 2026-12-16: Danışmanla paylaşılan B dosyasının farkı kaydedildi
+- **Ne yapıldı:** Deneme README'sinin değerlendirici B satırına, Hafta-7'de danışmanla Drive'da paylaşılan B dosyasının SHA-256 özeti (`4c7d6fe6…`) ve analizde kullanılan dosyadan (`7150827b…`) neden farklı olduğu yazıldı: kopyayı Google E-Tablolar yeniden kaydetmiş. Analizde bu kopya kullanılmadı; sonuçlar değişmedi.
+- **Nasıl doğrulandı:** Özet, dosya yapısı ve hücre karşılaştırması (16 Aralık 2026, değerler birebir aynı) proje öğrencisinin verdiği bilgidir; bu kayıt yazılırken yeniden hesaplanmadı. Kod değişmediği için testler yeniden çalıştırılmadı.
+- **Bundan sonra:** Danışmanla yalnızca kayıtlı dosyalar paylaşılacak; paylaşılan dosyalar Drive'da açılıp düzenlenmeyecek.
