@@ -1,4 +1,5 @@
 """Yönerge v2 (2026-12-14): Bölüm 4 tablosundan "Yazım maddeleri" sayfası, v1 ile yeniden üretim, teslim denetimi.
+2026-12-19: üçüncü puanlayıcı okumasından sonra eklenen 4.5 ve 4.6 alt bölümleri.
 
 Elle kurulmuş girdiler; ağ yok. Transkriptler geçici önbellekten (test_evaluation_flow'daki fixture).
 """
@@ -155,6 +156,34 @@ def test_export_v1_same_as_before_except_flaw_sheet(workspace):
     assert [r[:3] for r in flaws[1:20]] == [list(i[:3]) for i in expected]
     assert flaws[2][1] == "Akılcı olmayan çeldiriciler"
     assert flaws[20] == [KEY_WRONG_MARK, KEY_WRONG_NAME, KEY_WRONG_TEXT]
+
+
+# Üçüncü puanlayıcı okumasından önceki yönergeyle (2026-12-14 sürümü, değişiklikten önce) üretilen
+# "Yazım maddeleri" sayfasının parmak izi. Bölüm 4 tablosu değişmediği için aynı kalmalı.
+FLAW_SHEET_DIGEST_2026_12_14 = "07586e7a258f49d7e2773ec3dd104c4676b74c3a4e588a191f61119ab19702d6"
+
+
+def test_v2_new_subsections_in_guide_and_export(workspace):
+    # 2026-12-19: üçüncü puanlayıcı okumasına göre 4.5 ve 4.6 eklendi; Bölüm 4 içinde, 4.4'ten sonra
+    text = GUIDE_FILE.read_text(encoding="utf-8")
+    headings = ["### 4.4 A: Anahtar yanlış", "### 4.5 Madde 11: Kesin ifadeler", "### 4.6 Madde 8 ve madde 12",
+                "## 5. Diğer ölçütler"]
+    positions = [text.index(h) for h in headings]
+    assert positions == sorted(positions)
+    assert "**Kökteki fiil ya da kalıp düzeyi yükseltmez.**" in text
+    assert "Sürüm 2 · Taslak, 19 Aralık 2026" in text and "**Sürüm 2 (taslak, 19 Aralık 2026).**" in text
+
+    a, _ = run_export(workspace, GUIDE_FILE, "v2-yeni")
+    guide = [r[0] for r in rows(a, SHEET_GUIDE)]
+    # Sayfada Markdown işaretleri (#, **) atılmış olarak
+    assert "4.5 Madde 11: Kesin ifadeler" in guide and "4.6 Madde 8 ve madde 12" in guide
+    assert guide.index("4.4 A: Anahtar yanlış") < guide.index("4.5 Madde 11: Kesin ifadeler") \
+        < guide.index("4.6 Madde 8 ve madde 12") < guide.index("5. Diğer ölçütler")
+    assert any(str(c).startswith("- Kökteki fiil ya da kalıp düzeyi yükseltmez.") for c in guide)
+
+    # Bölüm 4 tablosu değişmedi: "Yazım maddeleri" sayfası önceki sürümle aynı
+    skip = tuple(n for n in load_workbook(a).sheetnames if n != SHEET_FLAWS)
+    assert sheets_digest(a, skip=skip) == FLAW_SHEET_DIGEST_2026_12_14
 
 
 # --- Teslim kaydının biçim denetimi ---------------------------------------------------------------

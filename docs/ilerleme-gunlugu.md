@@ -1393,3 +1393,21 @@ RAG koşulunun (AS1) altyapısı kuruldu. API, istemler, soru üretimi ve fronte
 - **Ne yapıldı:** Deneme README'sinin değerlendirici B satırına, Hafta-7'de danışmanla Drive'da paylaşılan B dosyasının SHA-256 özeti (`4c7d6fe6…`) ve analizde kullanılan dosyadan (`7150827b…`) neden farklı olduğu yazıldı: kopyayı Google E-Tablolar yeniden kaydetmiş. Analizde bu kopya kullanılmadı; sonuçlar değişmedi.
 - **Nasıl doğrulandı:** Özet, dosya yapısı ve hücre karşılaştırması (16 Aralık 2026, değerler birebir aynı) proje öğrencisinin verdiği bilgidir; bu kayıt yazılırken yeniden hesaplanmadı. Kod değişmediği için testler yeniden çalıştırılmadı.
 - **Bundan sonra:** Danışmanla yalnızca kayıtlı dosyalar paylaşılacak; paylaşılan dosyalar Drive'da açılıp düzenlenmeyecek.
+
+## 2026-12-19: Üçüncü puanlayıcı okumasına göre yönerge v2 düzeltmeleri
+- **Ne yapıldı:**
+  - `docs/degerlendirme-yonergesi-v2.md` (hâlâ taslak, dondurulmadı):
+    - Bölüm 3: "Videoda aynen söylenmişse Hatırlama'dır" kuralının arkasına "Kökteki fiil ya da kalıp düzeyi yükseltmez" kuralı ve iki uydurma fotosentez örneği (Hatırlama, Anlama); "iki kişinin iddiası" kuralına "Kökte 'hangi değerlendirme doğrudur' denmesi tek başına Değerlendirme düzeyi demek değildir." cümlesi.
+    - Yeni 4.5 (Madde 11: kesin ifadeler) ve 4.6 (Madde 8 ve madde 12) alt bölümleri; örnekler uyduruldu, deneme ya da ana deney sorusu kullanılmadı.
+    - Bölüm 7: sürüm ve dosya başındaki tarih 19 Aralık 2026; değişiklikler tablosuna 3, 4.5, 4.6 satırları; dayanak cümlesine üçüncü puanlayıcının yönerge okuması. Puanlayıcının adı ve soru bazındaki etiketleri yönergeye yazılmadı.
+    - Bölüm 4 madde tablosu ve öbür kurallar, tablolar, örnekler değişmedi.
+  - `docs/yonerge-v2-notlari.md`: "D. Üçüncü puanlayıcı okuması (2026-12-19)" bölümü (okumanın nasıl yapıldığı, iki SHA-256 özeti, biçim denetimi, yalnızca sayılarla görülenler, sınırlılık, yapılan üç değişiklik; proje öğrencisinin değerlendirmesi boş).
+  - `backend/tests/test_yonerge_v2.py`: yeni test; 4.5 ve 4.6 yönergede doğru yerde mi, dışa aktarılan Yönerge sayfasında görünüyor mu, "Yazım maddeleri" sayfası değişiklikten önceki yönergeyle üretilenle aynı mı (parmak izi değişiklikten önce alındı).
+- **Neden:** Hafta-8 kontrol listesinin 9. maddesi. Üçüncü puanlayıcının beş deneme sorusuyla yönerge okumasında (18–19 Aralık 2026) Bloom'da kökteki kalıp, madde 11 ve madde 8/12 ayrımı farklı uygulandı.
+- **Nasıl doğrulandı:**
+  - Değişiklikten sonra, yeni test eklenmeden, var olan 781 testin hepsi geçti; yönerge metnine bağlı bozulan test olmadı (Yönerge sayfasının özeti testlerde dosyadan hesaplanıyor, sabit yazılı değil).
+  - `pytest` geçti (782 test, Windows).
+- **Bilinen sınırlar:**
+  - Okumadaki beş soru zor kuralları sınamak için bilerek seçildi; sonuç üçüncü puanlayıcının genel eğilimini göstermez ve ana deneye girmez.
+  - Yeni kuralların puanlayıcılar arasında uyumu artırıp artırmadığı ölçülmedi.
+  - Yönerge dondurulmadı: Haladyna (2002) Tablo 1 karşılaştırması ve proje öğrencisinin değerlendirmesi bekleniyor.

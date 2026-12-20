@@ -1,6 +1,6 @@
 # Değerlendirme yönergesi 2. sürüm için notlar
 
-Taslak sürüm 2: docs/degerlendirme-yonergesi-v2.md (2026-12-14). Notların hepsi v2'de ele alındı; ayrıntı v2, Bölüm 7.
+Taslak sürüm 2: docs/degerlendirme-yonergesi-v2.md (2026-12-14; güncelleme: 2026-12-19). Notların hepsi v2'de ele alındı; ayrıntı v2, Bölüm 7.
 
 Bu dosya, yönergenin (docs/degerlendirme-yonergesi-v1.md) 2. sürümünde ele alınacak belirsizlikleri toplar. Yönerge v2, 17–25 Aralık 2026'da yazılacak ve ana puanlamadan önce dondurulacak. Her değişiklik gerekçesiyle yazılacak.
 
@@ -33,3 +33,36 @@ Her biri öneridir; yönerge v2 yazılırken gerekçesiyle kabul ya da ret edile
 15. Sorudaki belirsizlik (birden fazla doğru) Bloom düzeyini yükseltmez; Bölüm 4 ve 5.2'de puanlanır (S068).
 
 Not: Bu öneriler, değerlendiricilerin tartışma listesine yapay zekâ aracıyla yazıya döktüğü yönerge notlarından alınmıştır (bkz. deneme README'si).
+
+## D. Üçüncü puanlayıcı okuması (2026-12-19)
+
+Hafta-8 kontrol listesinin 9. maddesi: yönerge v2 üçüncü puanlayıcıyla okunup dondurulmaya hazır hâle getirilecek.
+
+**Okuma nasıl yapıldı:**
+
+- 18 Aralık 2026'da üçüncü puanlayıcıya beş deneme sorusu ve yönerge v2 verildi; doldurulmuş dosya 19 Aralık 2026'da döndü.
+- Dosyalar depo dışında. SHA-256 özetleri:
+  - dağıtılan: `0ac253a683248abaf22593b051602923a098c87b36186541ed3ecf1b009ba406`
+  - dönen: `3da2ae5b1d63d902c9932023feba1c9f9fc936f1e43e294eeec2e31b96bb9692`
+- Dönen dosya `intake.check_format` ile dağıtılan dosyaya karşı denetlendi, uyarı çıkmadı. Dosya Microsoft Excel'de kaydedilmiş. Denetimi sohbetteki Claude yaptı.
+
+**Okumada görülenler** (uzlaşılan etiketlerle karşılaştırma):
+
+- Bloom düzeyi: beş sorunun 1'inde uyum var. Ayrışılan 4 sorunun 4'ünde de daha yüksek düzey seçilmiş; bunlardan 3'ünde kökteki fiil ya da kalıp düzeyi yükseltmiş görünüyor.
+- Madde 11: kesin ifade ("sadece", "yalnızca") geçen 2 soruda işaretlenmemiş.
+- Madde 8 ve 12: 1 soruda kökteki kelimelerin yalnızca doğru seçenekte tekrar etmesi (madde 12) madde 8 olarak işaretlenmiş.
+- Olumsuz kök, şekle dayanan sorularda en çok 3, 4–5 sınırındaki "adını koyabildiğin kusur" kuralı ve madde 4 kuralları beklendiği gibi uygulanmış.
+
+**Sınırlılık:** Beş soru, zor kuralları sınamak için bilerek seçildi, rastgele değil. Sonuç, üçüncü puanlayıcının genel eğilimi hakkında bir şey söylemez. Okuma ana deneye girmez.
+
+**Yapılan değişiklikler** (yönerge v2, Bölüm 7 tablosunda da var):
+
+1. Bölüm 3: "Kökteki fiil ya da kalıp düzeyi yükseltmez" karar kuralı ve iki örnek (Hatırlama, Anlama); "iki kişinin iddiası" kuralının sonuna "Kökte 'hangi değerlendirme doğrudur' denmesi tek başına Değerlendirme düzeyi demek değildir."
+2. Bölüm 4.5: Madde 11 (kesin ifadeler) için sınama sorusu, işaretle / işaretleme listeleri.
+3. Bölüm 4.6: Madde 8 ile madde 12'nin ayrımı, karar kuralı ve iki örnek.
+
+Bölüm 4'teki madde tablosu değişmedi; "Yazım maddeleri" sayfası aynı kaldı.
+
+**Proje öğrencisinin değerlendirmesi:**
+
+(proje öğrencisi kendi yazacak)

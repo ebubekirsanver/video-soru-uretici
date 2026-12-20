@@ -1,6 +1,6 @@
 # Değerlendirme Yönergesi v2
 
-Sürüm 2 · Taslak, 14 Aralık 2026
+Sürüm 2 · Taslak, 19 Aralık 2026
 
 ## 1. Amaç ve genel kurallar
 
@@ -66,12 +66,15 @@ Sorunun öğrenciden **gerçekte** hangi düşünme işlemini istediğine göre 
 **Karar kuralları:**
 
 - **Videoda aynen söylenmişse Hatırlama'dır.** Soru "değerlendiriniz" ya da "tasarlayınız" dese bile, doğru seçenek videodaki bir cümlenin tekrarıysa Hatırlama seçin.
+- **Kökteki fiil ya da kalıp düzeyi yükseltmez.** "değerlendirdiğimizde", "yorumlayınız", "en iyi şekilde yansıtır", "en doğru açıklama hangisidir" gibi ifadeler tek başına Değerlendirme ya da Anlama demek değildir. Doğru seçenek videoda söylenen bir kural ya da ilişkinin aynısıysa düzey Hatırlama'dır.
+  - Örnek (Hatırlama): "Işık şiddeti ile fotosentez hızı arasındaki ilişkiyi değerlendirdiğimizde aşağıdakilerden hangisi söylenebilir?" Videoda "ışık şiddeti arttıkça fotosentez hızı belli bir noktaya kadar artar" deniyor; doğru seçenek "Işık şiddeti arttıkça fotosentez hızı belli bir noktaya kadar artar." Kökte "değerlendirdiğimizde" geçse de öğrenci videodaki kuralı tanıyarak cevaplıyor.
+  - Örnek (Anlama): "Aşağıdakilerden hangisi klorofilin fotosentezdeki görevini en iyi şekilde yansıtır?" Videoda "klorofil ışık enerjisini soğurur" deniyor; doğru seçenek "Güneşten gelen ışık enerjisini yakalar." Videodaki bilgi başka sözlerle ("soğurur" yerine "yakalar") verildiği için Anlama; düzeyi kökteki kalıp değil, bu yeniden ifade belirliyor.
 - **İki düzey arasında kaldığınızda düşük olanı seçin.** Bir öğrenci soruyu daha düşük düzeyde bir işlemle çözebiliyorsa soru o düzeydedir.
 - **Senaryo tek başına düzeyi yükseltmez.** "Ayşe bir deney yapıyor" gibi bir giriş olan, ama cevabı videodaki bir tanımı tanımakla bulunan soru Hatırlama ya da Anlama'dır.
 - **Olumsuz köklü sorular** ("hangisi değildir", "hangisi yer almaz"): Doğru seçenek videoda geçmez; öğrenci videodaki listeyi ya da bilgiyi hatırlayarak geçmeyeni bulur. Bu sorular, "doğru seçenek videodaki cümlenin neredeyse aynısı" koşulunu sağlamasa da **Hatırlama** sayılır. Ancak öğrencinin seçenekleri eleyebilmesi için videodaki bilgiyi yeni bir duruma uygulaması ya da karşılaştırması gerekiyorsa genel kurallar uygulanır.
   - Örnek (Hatırlama): "Kemosentetik canlıların yaşadığı ortamlar arasında hangisi bulunmamaktadır?" Videoda yaşadıkları ortamlar sayılıyor; cevap "Ormanlık alanlar" listede yok.
 - **Hazır cümleler arasından kurala uyanı seçmek:** Videoda bir kural ya da kalıp anlatılmış, seçenekler de hazır cümleler. Cümlelerden biri videodaki örneğin aynısıysa **Hatırlama**; öğrenci videodaki kuralı tanıyıp başka sözlerle ifade edilmiş bir cümleyi doğru diye seçiyorsa **Anlama**; kuralı videoda olmayan yeni bir cümleye uygulayarak doğruyu buluyorsa **Uygulama**.
-- **"İki kişinin iddiası" biçimindeki sorular** ("Ali şunu, Ayşe bunu söylüyor; hangisi haklı?"): İddia yalnızca videodaki bilgiyle karşılaştırılarak sınanıyorsa **Anlama**; iddiayı sınamak için kanıtların tartılması, ölçüte göre yargıya varılması gerekiyorsa **Değerlendirme**. Senaryo kuralı burada da geçerli: iki kişi konuşuyor diye düzey yükselmez.
+- **"İki kişinin iddiası" biçimindeki sorular** ("Ali şunu, Ayşe bunu söylüyor; hangisi haklı?"): İddia yalnızca videodaki bilgiyle karşılaştırılarak sınanıyorsa **Anlama**; iddiayı sınamak için kanıtların tartılması, ölçüte göre yargıya varılması gerekiyorsa **Değerlendirme**. Senaryo kuralı burada da geçerli: iki kişi konuşuyor diye düzey yükselmez. Kökte "hangi değerlendirme doğrudur" denmesi tek başına Değerlendirme düzeyi demek değildir.
 - **Sorudaki kusur Bloom düzeyini yükseltmez.** Birden fazla doğru seçenek, belirsiz bir kök ya da bozuk bir ifade öğrenciyi daha çok düşündürebilir; ama bu, sorunun istediği düşünme işlemi değildir. Bu kusurları Bölüm 4 ve 5.2'de puanlayın; Bloom sütununda sorunun istemeye çalıştığı işlemi seçin.
 - Modelin sorunun hangi düzeyi hedeflediğini bilmiyorsunuz; bu bilerek gizlendi. Kendi okumanıza göre karar verin.
 
@@ -164,6 +167,33 @@ Soruyu aşağıdaki 19 maddeye göre kontrol edin ve bulunan her hatanın numara
 - İşaretlenen cevap doğru ama **kök bir tanıma hatasıyla bozulmuş** ve kökün sorduğu nokta videoyla uyuşuyor (ör. "Yüz kalıbının olumsuz cümle yapısında hangi kelime kullanılmalıdır?" Cevap "Did"; videoda olumsuz yapı gerçekten "did" ile kuruluyor): A yazmayın. Madde 1'i işaretleyin, cevaplanabilirliğe 3 verin, tanıma hatasına "evet" yazın.
 
 Kısaca: A, **işaretlenen cevabın** yanlış olduğunu gösterir. Kökteki kusur madde 1'de, cevaplanabilirlikte ve tanıma hatası sütununda görünür.
+
+### 4.5 Madde 11: Kesin ifadeler
+
+**Sınama sorusu:** "Dört seçeneği tek tek okudum mu; herhangi birinde 'her zaman', 'asla', 'sadece', 'yalnızca', 'kesinlikle', 'hiçbir zaman', 'tamamen' gibi bir ifade var mı?" Cevap evetse işaretleyin.
+
+**İşaretleyin:**
+
+- Kesin ifade bir çeldiricide (ör. "Bitkiler fotosentezi yalnızca yapraklarında yapar").
+- Kesin ifade doğru seçenekte (ör. doğru seçenek "Fotosentez sadece klorofil bulunan hücrelerde gerçekleşir").
+- Kesin ifade iki ya da daha fazla seçenekte geçiyor: 11'i bir kez sayın (Bölüm 4, "Aynı hatayı bir kez sayın").
+
+**İşaretlemeyin:**
+
+| Durum | Nereye gider |
+| --- | --- |
+| Kesin ifade yalnızca kökte geçiyor; örneğin bir iddiayı aktarırken: "Ayşe, bitkilerin yalnızca gündüz oksijen ürettiğini söylüyor." | Madde 11 değil; seçeneklerde kesin ifade yoksa 11 yazılmaz |
+
+### 4.6 Madde 8 ve madde 12
+
+**Madde 12 (kelime tekrarı):** Kökteki bir kelime ya da kelime grubu yalnızca doğru seçenekte tekrar ediyor. Öğrenci soruyu anlamadan, yalnızca eşleşen kelimelere bakarak doğruyu bulabilir.
+
+**Madde 8 (mantıksal ipucu):** Aynı kelime tekrar etmiyor, ama kök ile doğru seçenek arasındaki anlam bağı cevabı ele veriyor. Örneğin kök bir "neden" soruyor ve yalnızca bir seçenek neden bildiren bir yapıda.
+
+**Karar kuralı:** Önce kelime tekrarına bakın. Tekrar varsa 12 yazın. Tekrar yoksa ama cevap mantıkla ele veriliyorsa 8 yazın. Aynı soruda iki durum da ayrı ayrı varsa ikisini de yazın.
+
+- Örnek (madde 12): "Fotosentez sırasında yapraktaki gözeneklerden hangi gaz alınır? A) Solunumda kullanılan oksijen B) Havadaki serbest azot C) Gözeneklerden alınan karbondioksit D) Terlemeyle çıkan su buharı" — Anahtar: C. Kökteki "gözeneklerden … alınır" yalnızca doğru seçenekte tekrar ediyor; 12 yazılır.
+- Örnek (madde 8): "Aşağıdakilerden hangisi fotosentez hızını düşürür? A) Işık şiddetinin artması B) Karbondioksit miktarının artması C) Işığın yetersiz kalması D) Sıcaklığın uygun olması" — Anahtar: C. Kökteki kelimeler doğru seçenekte tekrar etmiyor ve dört seçeneğin dilbilgisi yapısı aynı, ama "düşürür" sorusuna anlam olarak uyan tek seçenek C; 8 yazılır.
 
 ## 5. Diğer ölçütler
 
@@ -259,9 +289,9 @@ Not: "transkriptte 'yüz', videoda 'used to'; cevap doğru". İşaretlenen cevap
 
 ## 7. Sürüm, değişiklikler ve iletişim
 
-**Sürüm 2 (taslak, 14 Aralık 2026).** Ana deney puanlaması bu sürümle yapılacak. Sürüm, ana puanlama başlamadan önce dondurulacak ve puanlama başladıktan sonra değiştirilmeyecek.
+**Sürüm 2 (taslak, 19 Aralık 2026).** Ana deney puanlaması bu sürümle yapılacak. Sürüm, ana puanlama başlamadan önce dondurulacak ve puanlama başladıktan sonra değiştirilmeyecek.
 
-**Sürüm 1'den değişiklikler.** Değişiklikler, deneme etiketlemesinin (1–2 Aralık 2026) sonuçlarına, proje öğrencisinin yönergeyi okuyup deneme sorularıyla yaptığı puanlama alıştırmasına ve yazılı tartışmadaki önerilere dayanır (notlar: docs/yonerge-v2-notlari.md).
+**Sürüm 1'den değişiklikler.** Değişiklikler, deneme etiketlemesinin (1–2 Aralık 2026) sonuçlarına, proje öğrencisinin yönergeyi okuyup deneme sorularıyla yaptığı puanlama alıştırmasına, yazılı tartışmadaki önerilere ve üçüncü puanlayıcının yönerge okumasına dayanır (notlar: docs/yonerge-v2-notlari.md).
 
 | Bölüm | Değişiklik | Gerekçe |
 | --- | --- | --- |
@@ -276,6 +306,9 @@ Not: "transkriptte 'yüz', videoda 'used to'; cevap doğru". İşaretlenen cevap
 | 4.4 | A yalnızca işaretlenen cevap yanlışsa; tanıma hatasıyla bozulmuş kök ve birden fazla doğru için ayrı kurallar | Denemede tanıma hatası olan sorularda A ayrıştı; böylece kökteki kusur ile cevaptaki hata ayrı ölçülür |
 | 5.2 | "Soruda verilenler" ilkesi ve şekle dayanan sorular için en çok 3 | Tanımdaki iki ifade şekle dayanan sorularda çelişiyordu |
 | 5.2 | 5 ile 4 arası için "adını koyabildiğiniz kusur" kuralı; emin olunamayan tek doğru için en çok 3 | En çok ayrışma cevaplanabilirlikte, 28 ayrışmanın 12'si 4 ile 5 arasındaydı |
+| 3 | "Kökteki fiil ya da kalıp düzeyi yükseltmez" kuralı ve iki örneği; "iki kişinin iddiası" kuralına "hangi değerlendirme doğrudur" cümlesi | Üçüncü puanlayıcının yönerge okumasında (19 Aralık 2026, 5 deneme sorusu) bu kural farklı uygulandı |
+| 4.5 | Madde 11 için sınama sorusu, işaretle / işaretleme listeleri | Üçüncü puanlayıcının yönerge okumasında (19 Aralık 2026, 5 deneme sorusu) bu kural farklı uygulandı |
+| 4.6 | Madde 8 ile madde 12'nin ayrımı ve karar kuralı | Üçüncü puanlayıcının yönerge okumasında (19 Aralık 2026, 5 deneme sorusu) bu kural farklı uygulandı |
 | 6 | Örnek 2'nin Bloom düzeyi ve cevaplanabilirliği yeni kurallara göre güncellendi; Örnek 5 eklendi | Bölüm 3 ve 4.4'teki yeni kurallarla tutarlılık |
 
 **Haladyna vd. (2002) eşleştirmesi hakkında not:** Kural numaraları, makaledeki 31 kuralı aynı sırayla veren iki ikincil kaynaktan alınmıştır; yönerge dondurulmadan önce makalenin Tablo 1'i ile karşılaştırılacaktır.
