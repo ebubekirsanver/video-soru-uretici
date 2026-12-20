@@ -1411,3 +1411,16 @@ RAG koşulunun (AS1) altyapısı kuruldu. API, istemler, soru üretimi ve fronte
   - Okumadaki beş soru zor kuralları sınamak için bilerek seçildi; sonuç üçüncü puanlayıcının genel eğilimini göstermez ve ana deneye girmez.
   - Yeni kuralların puanlayıcılar arasında uyumu artırıp artırmadığı ölçülmedi.
   - Yönerge dondurulmadı: Haladyna (2002) Tablo 1 karşılaştırması ve proje öğrencisinin değerlendirmesi bekleniyor.
+
+## 2026-12-20: Yönerge notlarına değerlendirme satırları, olumsuz kök gerekçesi, Haladyna notu
+- **Ne yapıldı:**
+  - `docs/yonerge-v2-notlari.md`: başa yazarlık notu; A ve B bölümlerindeki 1–8. maddelerin altına "Kaynak" ve "Değerlendirme" satırları; C bölümüne önerilerin ortak kararlardan geldiğini söyleyen cümle ve 9–15. önerilerin altına "Değerlendirme" satırı; D bölümünde "Proje öğrencisinin değerlendirmesi" metni. Maddelerin kendi metni değişmedi.
+  - `docs/degerlendirme-yonergesi-v2.md` (hâlâ taslak, dondurulmadı; tarih satırları 19 Aralık 2026 olarak kaldı): Bölüm 3'te olumsuz köklü sorular kuralına Hatırlama'nın "tanıma" alt süreci gerekçesi (Anderson ve Krathwohl, 2001); Bölüm 7 tablosunda bu kuralın gerekçesi tartışma kararı yerine aynı kaynağa dayandırıldı; Haladyna eşleştirmesi notu, 20 Aralık 2026'da makalenin Tablo 1'i (s. 312) ile karşılaştırıldığını söyleyecek biçimde yeniden yazıldı.
+- **Yazarlık:** Metinleri Claude (sohbet) yazdı; kararlar proje öğrencisinin (12–19 Aralık 2026, sohbette), metinleri okuyup onayladı. Anderson ve Krathwohl (2001) tanımını Claude ikincil kaynaklardan kontrol etti; proje öğrencisi kitabı okumadı. Bu bilgi notlar dosyasının başında da yazılı.
+- **Neden:** Hafta-8 kontrol listesinin 5. ve 8. maddeleri.
+- **Nasıl doğrulandı:**
+  - Bölüm 4 tablosu değişmediği için "Yazım maddeleri" sayfasının parmak izini denetleyen test değişmeden geçti.
+  - `pytest` geçti (782 test, Windows).
+- **Bilinen sınırlar:**
+  - Haladyna Tablo 1 karşılaştırmasını Claude (sohbet) yaptı (2026-12-20); tablo, makalenin bir kopyasından bir özetleme aracıyla okundu, numaralar iki ikincil kaynakla tutarlı. Proje öğrencisi s. 312'ye kendisi bakmadı; bakması önerildi. Karşılaştırmanın madde madde kaydı depoda yok.
+  - Anderson ve Krathwohl (2001) birincil kaynaktan okunmadı.

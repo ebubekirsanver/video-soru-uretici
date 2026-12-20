@@ -71,7 +71,7 @@ Sorunun öğrenciden **gerçekte** hangi düşünme işlemini istediğine göre 
   - Örnek (Anlama): "Aşağıdakilerden hangisi klorofilin fotosentezdeki görevini en iyi şekilde yansıtır?" Videoda "klorofil ışık enerjisini soğurur" deniyor; doğru seçenek "Güneşten gelen ışık enerjisini yakalar." Videodaki bilgi başka sözlerle ("soğurur" yerine "yakalar") verildiği için Anlama; düzeyi kökteki kalıp değil, bu yeniden ifade belirliyor.
 - **İki düzey arasında kaldığınızda düşük olanı seçin.** Bir öğrenci soruyu daha düşük düzeyde bir işlemle çözebiliyorsa soru o düzeydedir.
 - **Senaryo tek başına düzeyi yükseltmez.** "Ayşe bir deney yapıyor" gibi bir giriş olan, ama cevabı videodaki bir tanımı tanımakla bulunan soru Hatırlama ya da Anlama'dır.
-- **Olumsuz köklü sorular** ("hangisi değildir", "hangisi yer almaz"): Doğru seçenek videoda geçmez; öğrenci videodaki listeyi ya da bilgiyi hatırlayarak geçmeyeni bulur. Bu sorular, "doğru seçenek videodaki cümlenin neredeyse aynısı" koşulunu sağlamasa da **Hatırlama** sayılır. Ancak öğrencinin seçenekleri eleyebilmesi için videodaki bilgiyi yeni bir duruma uygulaması ya da karşılaştırması gerekiyorsa genel kurallar uygulanır.
+- **Olumsuz köklü sorular** ("hangisi değildir", "hangisi yer almaz"): Doğru seçenek videoda geçmez; öğrenci videodaki listeyi ya da bilgiyi hatırlayarak geçmeyeni bulur. Bu sorular, "doğru seçenek videodaki cümlenin neredeyse aynısı" koşulunu sağlamasa da **Hatırlama** sayılır. Öğrencinin yaptığı, bellekteki listeyi sunulan seçeneklerle karşılaştırarak tutarlı olmayanı bulmaktır; bu, Hatırlama'nın 'tanıma' alt sürecidir (Anderson ve Krathwohl, 2001). Ancak öğrencinin seçenekleri eleyebilmesi için videodaki bilgiyi yeni bir duruma uygulaması ya da karşılaştırması gerekiyorsa genel kurallar uygulanır.
   - Örnek (Hatırlama): "Kemosentetik canlıların yaşadığı ortamlar arasında hangisi bulunmamaktadır?" Videoda yaşadıkları ortamlar sayılıyor; cevap "Ormanlık alanlar" listede yok.
 - **Hazır cümleler arasından kurala uyanı seçmek:** Videoda bir kural ya da kalıp anlatılmış, seçenekler de hazır cümleler. Cümlelerden biri videodaki örneğin aynısıysa **Hatırlama**; öğrenci videodaki kuralı tanıyıp başka sözlerle ifade edilmiş bir cümleyi doğru diye seçiyorsa **Anlama**; kuralı videoda olmayan yeni bir cümleye uygulayarak doğruyu buluyorsa **Uygulama**.
 - **"İki kişinin iddiası" biçimindeki sorular** ("Ali şunu, Ayşe bunu söylüyor; hangisi haklı?"): İddia yalnızca videodaki bilgiyle karşılaştırılarak sınanıyorsa **Anlama**; iddiayı sınamak için kanıtların tartılması, ölçüte göre yargıya varılması gerekiyorsa **Değerlendirme**. Senaryo kuralı burada da geçerli: iki kişi konuşuyor diye düzey yükselmez. Kökte "hangi değerlendirme doğrudur" denmesi tek başına Değerlendirme düzeyi demek değildir.
@@ -297,7 +297,7 @@ Not: "transkriptte 'yüz', videoda 'used to'; cevap doğru". İşaretlenen cevap
 | --- | --- | --- |
 | 1 | Yalnızca dağıtılan Excel'de puanlama, yapay zekâ aracı yasağı, düzeltmeyi değerlendiricinin yapması | Denemede puanlar başka bir dosyada verilip yapay zekâ aracıyla Excel'e aktarıldı; ham veri kuralları (ana deney protokolü) |
 | 2 | Not sütunu belirli durumlarda zorunlu | Denemede 4 verilen soruların çoğunda kusur not edilmemişti; tartışmada gerekçe görünmüyordu |
-| 3 | Olumsuz köklü sorular için Bloom kuralı | Denemede Bloom ayrışmalarının 5'i olumsuz köklü sorulardaydı; yazılı tartışmada beşi de Hatırlama olarak karara bağlandı |
+| 3 | Olumsuz köklü sorular için Bloom kuralı | Denemede Bloom ayrışmalarının 5'i olumsuz köklü sorulardaydı. Kural, Hatırlama'nın 'tanıma' alt sürecine dayanır (Anderson ve Krathwohl, 2001, s. 67–68). |
 | 3 | Hazır cümleler, "iki kişinin iddiası" ve soru kusurları için Bloom kuralları | Yazılı tartışmadaki öneriler |
 | 4 | Haladyna vd. (2002) eşleştirmesi | 19 maddenin yerleşik kurallardaki karşılığını göstermek; 6, 10 ve 17'nin doğrudan karşılığı yok |
 | 4 | Madde 11'in örneklerine "sadece" ve "yalnızca" eklendi | Denemede bu sözcükler yüzünden belli olan çeldiriciler madde 2 olarak işaretlenmişti; madde 2 ile 11'in sınırını netleştirmek için |
@@ -311,7 +311,7 @@ Not: "transkriptte 'yüz', videoda 'used to'; cevap doğru". İşaretlenen cevap
 | 4.6 | Madde 8 ile madde 12'nin ayrımı ve karar kuralı | Üçüncü puanlayıcının yönerge okumasında (19 Aralık 2026, 5 deneme sorusu) bu kural farklı uygulandı |
 | 6 | Örnek 2'nin Bloom düzeyi ve cevaplanabilirliği yeni kurallara göre güncellendi; Örnek 5 eklendi | Bölüm 3 ve 4.4'teki yeni kurallarla tutarlılık |
 
-**Haladyna vd. (2002) eşleştirmesi hakkında not:** Kural numaraları, makaledeki 31 kuralı aynı sırayla veren iki ikincil kaynaktan alınmıştır; yönerge dondurulmadan önce makalenin Tablo 1'i ile karşılaştırılacaktır.
+**Haladyna vd. (2002) eşleştirmesi hakkında not:** Kural numaraları önce iki ikincil kaynaktan alındı, 20 Aralık 2026'da makalenin Tablo 1'i (s. 312) ile karşılaştırıldı; 19 maddenin eşleştirmesi tablo numaralarıyla uyuşuyor.
 
 **Kaynaklar:**
 
