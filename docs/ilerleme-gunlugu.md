@@ -1424,3 +1424,8 @@ RAG koşulunun (AS1) altyapısı kuruldu. API, istemler, soru üretimi ve fronte
 - **Bilinen sınırlar:**
   - Haladyna Tablo 1 karşılaştırmasını Claude (sohbet) yaptı (2026-12-20); tablo, makalenin bir kopyasından bir özetleme aracıyla okundu, numaralar iki ikincil kaynakla tutarlı. Proje öğrencisi s. 312'ye kendisi bakmadı; bakması önerildi. Karşılaştırmanın madde madde kaydı depoda yok.
   - Anderson ve Krathwohl (2001) birincil kaynaktan okunmadı.
+
+## 2026-12-20: Haladyna notuna A → 19 ve 7 → 28e gerekçeleri
+- **Ne yapıldı:** `docs/degerlendirme-yonergesi-v2.md` Bölüm 7'deki Haladyna eşleştirmesi notunun sonuna iki gerekçe cümlesi eklendi: A neden kural 19'a, madde 7 neden kural 28e'ye eşlendi. `docs/yonerge-v2-notlari.md` yazarlık notuna bu cümleleri Claude'un yazdığı eklendi. Bölüm 4 tablosu ve tarih satırları değişmedi; yönerge hâlâ taslak.
+- **Yazarlık:** Cümleleri Claude (sohbet) yazdı; ekleme kararı proje öğrencisinin.
+- **Nasıl doğrulandı:** `pytest` geçti (782 test, Windows); "Yazım maddeleri" sayfasının parmak izi testi değişmeden geçti.

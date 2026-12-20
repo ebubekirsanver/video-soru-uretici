@@ -311,7 +311,7 @@ Not: "transkriptte 'yüz', videoda 'used to'; cevap doğru". İşaretlenen cevap
 | 4.6 | Madde 8 ile madde 12'nin ayrımı ve karar kuralı | Üçüncü puanlayıcının yönerge okumasında (19 Aralık 2026, 5 deneme sorusu) bu kural farklı uygulandı |
 | 6 | Örnek 2'nin Bloom düzeyi ve cevaplanabilirliği yeni kurallara göre güncellendi; Örnek 5 eklendi | Bölüm 3 ve 4.4'teki yeni kurallarla tutarlılık |
 
-**Haladyna vd. (2002) eşleştirmesi hakkında not:** Kural numaraları önce iki ikincil kaynaktan alındı, 20 Aralık 2026'da makalenin Tablo 1'i (s. 312) ile karşılaştırıldı; 19 maddenin eşleştirmesi tablo numaralarıyla uyuşuyor.
+**Haladyna vd. (2002) eşleştirmesi hakkında not:** Kural numaraları önce iki ikincil kaynaktan alındı, 20 Aralık 2026'da makalenin Tablo 1'i (s. 312) ile karşılaştırıldı; 19 maddenin eşleştirmesi tablo numaralarıyla uyuşuyor. A → 19: Kural 19 tek bir doğru seçenek olmasını ister; anahtarı yanlış bir soruda işaretlenen seçenek doğru değildir, yani kuralın istediği tek doğru cevap ya yoktur ya da başka bir seçenektedir. 7 → 28e: Ortak öğe ipucunda doğru cevap, seçeneklerde en çok tekrar eden öğelerden tahmin edilir; kural 28e de cevabı ele veren ikili ya da üçlü seçeneklerden kaçınılmasını ister; ikisi de cevabın seçenekler arasındaki ilişkiden çıkarılmasını anlatır, bu yüzden en yakın kural 28e'dir.
 
 **Kaynaklar:**
 
