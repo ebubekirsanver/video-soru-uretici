@@ -64,6 +64,18 @@ COLUMN_DESCRIPTIONS = {
 SUBTITLE_TYPES = ("elle", "otomatik")
 
 
+def higher_level(first: str, second: str) -> str:
+    """İki Bloom düzeyinden yüksek olanı (BLOOM_LEVELS sırasına göre)."""
+    return max(first, second, key=BLOOM_LEVELS.index)
+
+
+def joint_direction(first: str, second: str, joint: str) -> str:
+    """Ayrışan iki etikete göre ortak karar: düşük olan "lower", yüksek olan "higher", ikisinden farklı "other"."""
+    high = higher_level(first, second)
+    low = second if high == first else first
+    return "lower" if joint == low else "higher" if joint == high else "other"
+
+
 class InsideRepoError(ValueError):
     """Dosya depo içine yazılmak istendi."""
 

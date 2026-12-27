@@ -1429,3 +1429,24 @@ RAG koşulunun (AS1) altyapısı kuruldu. API, istemler, soru üretimi ve fronte
 - **Ne yapıldı:** `docs/degerlendirme-yonergesi-v2.md` Bölüm 7'deki Haladyna eşleştirmesi notunun sonuna iki gerekçe cümlesi eklendi: A neden kural 19'a, madde 7 neden kural 28e'ye eşlendi. `docs/yonerge-v2-notlari.md` yazarlık notuna bu cümleleri Claude'un yazdığı eklendi. Bölüm 4 tablosu ve tarih satırları değişmedi; yönerge hâlâ taslak.
 - **Yazarlık:** Cümleleri Claude (sohbet) yazdı; ekleme kararı proje öğrencisinin.
 - **Nasıl doğrulandı:** `pytest` geçti (782 test, Windows); "Yazım maddeleri" sayfasının parmak izi testi değişmeden geçti.
+
+## 2026-12-28: AS2 analizine duyarlılık satırları; ana deneyin ilk kuru çalıştırması
+- **Ne yapıldı (AS2 duyarlılık satırları):**
+  - `evaluation/analysis.py`: isteğe bağlı `--degerlendirici-a` ve `--degerlendirici-b`. İkisi birlikte verilirse AS2 bölümünün sonuna üç tablo eklenir: hedefi Hatırlama dışında olan konularda uyum; ayrışan sorularda ortak kararın yönü; ortak etiket, yalnız A, yalnız B ve iki etiketten yüksek olan kullanılırsa uyum. Oranlar toplam ve koşul bazında, Wilson aralığıyla. Yalnızca biri verilirse betik hata verir.
+  - `--teslim-kaydi` verilirse iki dosya da denetlenir (tür `puanlama`; `intake.py`'de "degerlendirici" adlı bir tür yok).
+  - Yön ve "yüksek olan" hesabı `evaluation/common.py`'ye taşındı (`joint_direction`, `higher_level`); `trial_report.py` de bunları kullanıyor.
+  - `evaluation/README.md` ve yol haritası güncellendi.
+- **Neden:** Hafta-8 geri bildirimi. Satırların puanlamadan önce koda bağlanması, analiz planının sonuca bakılmadan belirlendiğini gösterir.
+- **Ne yapıldı (kuru çalıştırma):** `experiment/ana_deney.py`, `--calistir` olmadan, depo dışındaki boş bir çıktı klasörüyle çalıştırıldı (commit `acc51f9`). OpenAI ya da YouTube çağrısı yapılmadı, klasöre dosya yazılmadı.
+  - 12 videonun 12'si önbellekte; dondurma denetimi ve `--calistir` öncesi denetimlerin hepsi geçti; uyarı yok.
+  - Tahmin: 36 API isteği, yaklaşık 156 model çağrısı, ~796023 girdi + ~34088 çıktı token, ~0,14 USD (betikteki liste fiyatıyla; yeniden denemeler hariç).
+  - Protokolle karşılaştırma: fark bulunmadı. Video listesi (`secim.json`, 6 alan × 2), koşullar ve sırası (tam transkript, RAG), 6 konu, `questions-v3`, `topics-v1`, `gpt-4o-mini`, sıcaklık 0,2, k = 5, `fixed-150-30`, BGE-M3, `check_support` kapalı. Kuru çalıştırma istem, model ve ayarları tek tek yazdırmıyor; bunlar koddaki etkin değerlerden ayrıca okundu.
+- **Nasıl doğrulandı:**
+  - 10 yeni test (`tests/test_as2_duyarlilik.py`), elle kurulmuş küçük veriyle. İki dosya verilmediğinde rapor ve JSON, önceki kodun çıktısıyla bayt bayt aynı (özetler değişiklikten önce alındı).
+  - `trial_report` testleri değiştirilmeden geçti.
+  - `pytest` geçti (792 test, Windows).
+- **Bilinen sınırlar:**
+  - Duyarlılık satırları gerçek etiketle çalıştırılmadı.
+  - Bir satırın etiketi eksik olan soru yalnızca o satırdan çıkar; eksik etiket varsa satırların paydaları farklı olabilir (sayısı tabloda yazar).
+  - Dosyaların A ve B sırası denetlenmez.
+  - Kuru çalıştırma gerçek üretimi (OpenAI bağlantısı, gömme modeli) sınamaz. Üretimden hemen önce bir kez daha yapılacak.

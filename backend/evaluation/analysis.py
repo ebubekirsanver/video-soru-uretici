@@ -22,13 +22,23 @@ sorularla kalır):
 - İki dilli videolar hariç AS1 ve AS2.
 - Altyazı türüne göre kabul edilebilir oranı ve hedef düzeye uyum; betimsel, test yok.
 
+AS2 duyarlılık satırları (2026-12-28, ana puanlamadan önce; deneme raporundaki satırların aynısı). Yalnızca
+--degerlendirici-a ve --degerlendirici-b (değerlendiricilerin tartışmadan önceki dosyaları) birlikte verilirse
+eklenir; verilmezse rapor ve JSON değişmez (bkz. as2_label_sensitivity):
+- Hedefi Hatırlama dışında olan konularda uyum ve hedefe uyanlardan hedefi Hatırlama olanlar (ortak etiketle).
+- A ile B'nin Bloom'da ayrıştığı sorularda ortak etiketin yönü (düşük olan / yüksek olan / farklı / eksik).
+- Ortak etiket yerine yalnız A, yalnız B ya da iki etiketten yüksek olan kullanılırsa uyum. Birincil sonuç ortak
+  etiketle hesaplanan satırdır ve AS2'nin birincil sonucuyla aynıdır.
+
 Yöntemler `evaluation/stats.py` başındadır. Eksik ya da geçersiz ortak etiket
 sessizce geçilmez: raporda listelenir ve o ölçütün hesabından çıkar.
 
 Çalıştırma (backend klasöründen):
-    python -m evaluation.analysis --ortak <ortak.xlsx> --anahtar <anahtar.json> --cikti <klasör> [--teslim-kaydi <json>]
+    python -m evaluation.analysis --ortak <ortak.xlsx> --anahtar <anahtar.json> --cikti <klasör>
+        [--degerlendirici-a <A.xlsx> --degerlendirici-b <B.xlsx>] [--teslim-kaydi <json>]
 
---teslim-kaydi verilirse ortak etiket dosyası evaluation.intake.verify_registered ile (tür ortak) denetlenir;
+--teslim-kaydi verilirse ortak etiket dosyası (tür ortak) ve verildiyse iki değerlendirici dosyası (tür puanlama)
+evaluation.intake.verify_registered ile denetlenir;
 verilmezse ekrana tek satırlık uyarı yazılır, çıktılar değişmez.
 """
 
@@ -38,10 +48,14 @@ from pathlib import Path
 
 from evaluation.common import (
     BLOOM_LEVELS,
+    COL_BLOOM,
+    COL_ID,
     CONDITIONS,
     DEFAULT_ALPHA,
     SUBTITLE_TYPES,
+    higher_level,
     interval,
+    joint_direction,
     load_key,
     num,
     table,
@@ -52,6 +66,10 @@ from evaluation.labels import Label, read_labels
 from evaluation.stats import mcnemar_exact, paired_difference, wilcoxon_signed_rank, wilson
 
 UNPRODUCED_COLUMN = "Üretilemedi"
+LABEL_SENSITIVITY_TITLE = "Duyarlılık: hedef düzeye uyum ve ortak kararlar"
+LABEL_SENSITIVITY_NOTE = ("Bu satırlar, AS2 sonucunun ayrışan sorulardaki ortak kararlara ne kadar bağlı olduğunu gösterir; "
+                          "birincil sonuç ortak etiketle hesaplanan satırdır.")
+ONE_RATER_ERROR = "--degerlendirici-a ve --degerlendirici-b birlikte verilmeli; yalnızca biri verildi."
 FLAWS_ONLY_NAME = "Kabul edilebilirlik, anahtar kuralı uygulanmadan (yalnızca 19 madde)"
 KEY_WRONG_NOTE = "Anahtar yanlış kuralı 25 Kasım 2026'da, puanlamadan önce eklenmiştir; kural uygulanmadan hesaplanan sonuç ek olarak verilir."
 
@@ -152,6 +170,52 @@ def as2(pairs: dict, labels: dict[str, Label], alpha: float, exclude: frozenset 
         "by_condition": {c: rates(where(labelled, "condition", c), where(unproduced, "condition", c)) for c in CONDITIONS},
         "by_level": {lv: rates(where(labelled, "bloom_target", lv), where(unproduced, "bloom_target", lv)) for lv in BLOOM_LEVELS},
         "confusion_matrix": matrix,
+    }
+
+
+def as2_label_sensitivity(pairs: dict, labels: dict[str, Label], a: dict[str, Label], b: dict[str, Label], alpha: float) -> dict:
+    """AS2'nin ortak kararlara duyarlılığı (yalnızca iki değerlendiricinin dosyaları verildiğinde).
+
+    Her satır as2() ile, yalnızca etiketin kaynağı değiştirilerek hesaplanır: üretilemeyen konu her satırda
+    uyumsuzdur, o satırın etiketi eksik olan soru o satırdan çıkar ve sayılır. "İki etiketten yüksek olan" için
+    iki etiket de gerekir.
+    """
+    recall = BLOOM_LEVELS[0]
+    ids = [s["id"] for s in _slots(pairs) if s["id"] is not None]
+
+    def levels(source: dict[str, Label]) -> dict[str, str]:
+        return {i: source[i].bloom for i in ids if i in source and source[i].bloom is not None}
+
+    joint, only_a, only_b = levels(labels), levels(a), levels(b)
+    both = [i for i in ids if i in only_a and i in only_b]
+    highest = {i: higher_level(only_a[i], only_b[i]) for i in both}
+
+    def rates(chosen: dict[str, str], subset: dict = pairs) -> dict:
+        r = as2(subset, {i: Label(bloom=level) for i, level in chosen.items()}, alpha)
+        return {k: r[k] for k in ("total", "by_condition", "excluded_missing_label")}
+
+    def hits_of(r: dict) -> dict:
+        return {"total": r["total"]["produced"]["k"], **{c: r["by_condition"][c]["produced"]["k"] for c in CONDITIONS}}
+
+    # Çiftteki iki koşul aynı konu ve aynı hedef düzeydir; çift hedefe göre bütün olarak seçilir
+    beyond = {pid: pair for pid, pair in _complete(pairs).items() if next(iter(pair.values()))["bloom_target"] != recall}
+    all_rates, beyond_rates = rates(joint), rates(joint, beyond)
+    hits, beyond_hits = hits_of(all_rates), hits_of(beyond_rates)
+
+    split = [i for i in both if only_a[i] != only_b[i]]
+    directions = {"lower": 0, "higher": 0, "other": 0, "missing_joint": 0}
+    for i in split:
+        directions[joint_direction(only_a[i], only_b[i], joint[i]) if i in joint else "missing_joint"] += 1
+    return {
+        "beyond_recall": beyond_rates,
+        "hits": hits, "recall_hits": {k: hits[k] - beyond_hits[k] for k in hits},
+        "split": len(split), "directions": directions,
+        "missing_rater_label": len(ids) - len(both),
+        # Beklenen 0: A ile B aynı düzeyi verdi ama ortak etiket başka
+        "joint_differs_from_agreed": sum(1 for i in both if only_a[i] == only_b[i] and joint.get(i, only_a[i]) != only_a[i]),
+        "rows": [{"name": name, **r} for name, r in (
+            ("Ortak etiket (birincil)", all_rates), ("Yalnız değerlendirici A", rates(only_a)),
+            ("Yalnız değerlendirici B", rates(only_b)), ("İki etiketten yüksek olan", rates(highest)))],
     }
 
 
@@ -274,7 +338,9 @@ def by_subtitle_type(pairs: dict, labels: dict[str, Label], videos: dict, alpha:
     return result
 
 
-def analyze(key: dict, labels: dict[str, Label], alpha: float = DEFAULT_ALPHA) -> dict:
+def analyze(key: dict, labels: dict[str, Label], alpha: float = DEFAULT_ALPHA,
+            raters: tuple[dict[str, Label], dict[str, Label]] | None = None) -> dict:
+    """`raters`: A ve B'nin etiketleri; verilirse sonuca "as2_label_sensitivity" eklenir."""
     if "videos" not in key:
         raise ValueError("Anahtarda video bilgisi yok; dışa aktarma --video-bilgisi ile yeniden yapılmalı.")
     pairs = build_pairs(key)
@@ -293,6 +359,7 @@ def analyze(key: dict, labels: dict[str, Label], alpha: float = DEFAULT_ALPHA) -
             "without_bilingual": without_bilingual(pairs, labels, videos, alpha),
         },
         "by_subtitle_type": by_subtitle_type(pairs, labels, videos, alpha),
+        **({} if raters is None else {"as2_label_sensitivity": as2_label_sensitivity(pairs, labels, *raters, alpha)}),
     }
 
 
@@ -357,6 +424,8 @@ def render_report(result: dict, problems: list[dict]) -> str:
     lines += ["", "### Hedef × verilen düzey karışıklık matrisi", "", "Satır hedef düzey, sütun ortak etiket.", ""]
     columns = [*BLOOM_LEVELS, UNPRODUCED_COLUMN]
     lines += table(["Hedef", *columns], [[t, *(as2_result["confusion_matrix"][t][c] for c in columns)] for t in BLOOM_LEVELS])
+    if "as2_label_sensitivity" in result:
+        lines += render_label_sensitivity(result["as2_label_sensitivity"], level)
     lines += ["", "## Betimsel", "", "Üretilemeyen konu paydaya dahildir.", ""]
     lines += table(["Video", "Koşul", "Kabul edilebilir", "Oran", f"%{level} Wilson GA"],
                    [[v["video_id"], v["condition"], _rate(v), num(v["rate"]), interval(v["ci_low"], v["ci_high"])] for v in desc["acceptable_by_video"]])
@@ -372,6 +441,37 @@ def render_report(result: dict, problems: list[dict]) -> str:
     else:
         lines.append("Yok.")
     return "\n".join(lines) + "\n"
+
+
+def render_label_sensitivity(s: dict, level: int) -> list[str]:
+    """AS2 bölümünün sonundaki duyarlılık satırları."""
+    recall, ga, ways = BLOOM_LEVELS[0], f"%{level} Wilson GA", s["directions"]
+    rate_headers = ["Bütün konular (birincil)", "Oran", ga, "Yalnızca üretilen sorular (ikincil)", "Oran", ga]
+    scopes = [("total", "Toplam"), *((c, c) for c in CONDITIONS)]
+
+    def cells(r: dict, scope: str) -> list[str]:
+        rates = r["total"] if scope == "total" else r["by_condition"][scope]
+        return [text for w in (rates["all_topics"], rates["produced"])
+                for text in (_rate(w), num(w["rate"]), interval(w["ci_low"], w["ci_high"]))]
+
+    lines = ["", f"### {LABEL_SENSITIVITY_TITLE}", "",
+             "Ortak etiketlerin yanında iki değerlendiricinin tartışmadan önceki dosyaları da kullanıldı. "
+             "Üretilemeyen konu her satırda uyumsuz sayılır.", "",
+             f"#### Hedefi {recall} dışında olan konular (ortak etiketle)", ""]
+    lines += table(["Koşul", *rate_headers, f"Hedefe uyan sorulardan hedefi {recall} olan"],
+                   [[name, *cells(s["beyond_recall"], scope), f"{s['recall_hits'][scope]} / {s['hits'][scope]}"] for scope, name in scopes])
+    lines += ["", f"Ortak Bloom etiketi eksik olduğu için çıkarılan soru: {s['beyond_recall']['excluded_missing_label']}.", "",
+              "#### Ayrışan sorularda ortak kararın yönü", ""]
+    lines += table(["A ile B'nin ayrıştığı sorularda ortak etiket", "Soru"],
+                   [["İki etiketten düşük olan", ways["lower"]], ["İki etiketten yüksek olan", ways["higher"]],
+                    ["İkisinden farklı bir düzey", ways["other"]], ["Ortak etiket eksik", ways["missing_joint"]],
+                    ["Toplam ayrışan soru", s["split"]]])
+    lines += ["", f"A'nın ya da B'nin Bloom etiketi eksik olduğu için karşılaştırılamayan soru: {s['missing_rater_label']}. "
+              f"A ile B aynı düzeyi verdiği hâlde ortak etiketi farklı olan soru (beklenen 0): {s['joint_differs_from_agreed']}.", "",
+              "#### Ayrışan sorularda başka etiket kullanılırsa", ""]
+    lines += table(["Kullanılan etiket", "Koşul", *rate_headers, "Etiketi eksik soru (iki koşul)"],
+                   [[r["name"], name, *cells(r, scope), r["excluded_missing_label"]] for r in s["rows"] for scope, name in scopes])
+    return lines + ["", LABEL_SENSITIVITY_NOTE]
 
 
 def _brief(block: dict, alpha: float, level: int) -> list[str]:
@@ -424,11 +524,21 @@ def render_subgroups(result: dict, level: int) -> list[str]:
     return lines + [""]
 
 
-def run(joint_path: Path, key_path: Path, out_dir: Path, alpha: float = DEFAULT_ALPHA) -> dict:
+def run(joint_path: Path, key_path: Path, out_dir: Path, alpha: float = DEFAULT_ALPHA,
+        a_path: Path | None = None, b_path: Path | None = None) -> dict:
+    if (a_path is None) != (b_path is None):
+        raise ValueError(ONE_RATER_ERROR)
     key = load_key(key_path)
-    labels, label_problems = read_labels(joint_path, sorted(key["questions"]))
+    ids = sorted(key["questions"])
+    labels, label_problems = read_labels(joint_path, ids)
+    raters = None
+    if a_path is not None:
+        (a, a_problems), (b, b_problems) = read_labels(a_path, ids), read_labels(b_path, ids)
+        raters = (a, b)
+        # Değerlendirici dosyalarından yalnızca Bloom etiketi kullanılır; öbür sütunların sorunları agreement raporundadır
+        label_problems = label_problems + [p for p in a_problems + b_problems if p.column in (COL_ID, COL_BLOOM)]
     problems = [p.as_dict() for p in label_problems]
-    result = {**analyze(key, labels, alpha), "problems": problems}
+    result = {**analyze(key, labels, alpha, raters), "problems": problems}
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     write_json(out_dir / "analiz.json", result)
@@ -442,15 +552,22 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--anahtar", type=Path, required=True)
     parser.add_argument("--cikti", type=Path, required=True)
     parser.add_argument("--alfa", type=float, default=DEFAULT_ALPHA, help="Anlamlılık düzeyi; aralıklar 1 - alfa düzeyinde")
+    parser.add_argument("--degerlendirici-a", type=Path,
+                        help="A'nın tartışmadan önceki dosyası; --degerlendirici-b ile birlikte AS2 duyarlılık satırlarını ekler")
+    parser.add_argument("--degerlendirici-b", type=Path, help="B'nin tartışmadan önceki dosyası")
     parser.add_argument("--teslim-kaydi", type=Path,
                         help="Teslim kaydı (evaluation.intake); verilirse okunan her dosyanın kayıtta uyarısız teslim olarak bulunduğu denetlenir")
     args = parser.parse_args(argv)
+    raters = [p for p in (args.degerlendirici_a, args.degerlendirici_b) if p is not None]
+    if len(raters) == 1:
+        print(f"Hata: {ONE_RATER_ERROR}")
+        raise SystemExit(1)
     try:
-        check_inputs(args.teslim_kaydi, [(args.ortak, "ortak")])
+        check_inputs(args.teslim_kaydi, [(args.ortak, "ortak"), *((p, "puanlama") for p in raters)])
     except IntakeError as exc:
         print(f"Hata: {exc}")
         raise SystemExit(1)
-    result = run(args.ortak, args.anahtar, args.cikti, args.alfa)
+    result = run(args.ortak, args.anahtar, args.cikti, args.alfa, args.degerlendirici_a, args.degerlendirici_b)
     print(f"{result['pair_count']} tam çift, {len(result['problems'])} sorunlu hücre.")
 
 

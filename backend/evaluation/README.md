@@ -83,6 +83,20 @@ python -m evaluation.analysis --ortak <ortak.xlsx> --anahtar <anahtar.json> --ci
 
 Çıktılar: `analiz-raporu.md` ve `analiz.json`. Rapor yorum içermez.
 
+**AS2 duyarlılık satırları (2026-12-28).** Ana deneyde iki değerlendiricinin tartışmadan önceki dosyaları ve teslim kaydı da verilir:
+
+```
+python -m evaluation.analysis --ortak <ortak.xlsx> --anahtar <anahtar.json> --cikti <klasör> --degerlendirici-a <A.xlsx> --degerlendirici-b <B.xlsx> --teslim-kaydi <json>
+```
+
+- İki dosya birlikte verilir; yalnızca biri verilirse betik çıktı yazmadan durur. İkisi de verilmezse rapor ve JSON eskisiyle aynıdır.
+- Teslim kaydında iki dosya `puanlama`, ortak etiket dosyası `ortak` türünde aranır.
+- AS2 bölümünün sonuna eklenenler (JSON'da `as2_label_sensitivity`):
+  - hedefi Hatırlama dışında olan konularda uyum ve hedefe uyan sorulardan hedefi Hatırlama olanlar (toplam ve koşul bazında);
+  - A ile B'nin ayrıştığı sorularda ortak etiketin yönü: düşük olan, yüksek olan, ikisinden farklı, eksik;
+  - ortak etiket, yalnız A, yalnız B ve iki etiketten yüksek olan kullanılırsa uyum (toplam ve koşul bazında). Birincil sonuç ortak etiket satırıdır.
+- Bir satırın etiketi eksik olan soru yalnızca o satırdan çıkar; sayısı tabloda yazar. Dosyaların A ve B sırası denetlenmez, doğru sırayla verilmelidir.
+
 ## Deneme raporu
 
 Deneme etiketlemesinde (pilot sorular) iki değerlendiricinin tartışmadan önceki dosyalarıyla, uyumun ötesinde yönergenin netleştirilmesi için gerekenleri verir: en çok ayrışılan ölçüt, yazım maddeleri bazında ayrışma ve puanlama süresi. `agreement`'tan sonra, anlaşmazlıkların tartışmasından önce çalıştırılır.

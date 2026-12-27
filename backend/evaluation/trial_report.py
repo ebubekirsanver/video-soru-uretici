@@ -63,7 +63,9 @@ from evaluation.common import (
     SHEET_QUESTIONS,
     InsideRepoError,
     check_outside_repo,
+    higher_level,
     interval,
+    joint_direction,
     load_key,
     num,
     table,
@@ -310,8 +312,7 @@ def joint_directions(a: dict[str, Label], b: dict[str, Label], decisions: dict[s
     """Ayrışan sorularda ortak karar iki etiketten düşük olanı mı, yüksek olanı mı, başka bir düzeyi mi seçti."""
     counts = {"lower": 0, "higher": 0, "other": 0}
     for item_id, level in decisions.items():
-        low, high = sorted((a[item_id].bloom, b[item_id].bloom), key=BLOOM_LEVELS.index)
-        counts["lower" if level == low else "higher" if level == high else "other"] += 1
+        counts[joint_direction(a[item_id].bloom, b[item_id].bloom, level)] += 1
     return counts
 
 
@@ -325,7 +326,7 @@ def target_sensitivity(key: dict, a: dict[str, Label], b: dict[str, Label], agre
         ("Ortak karar", agreed),
         ("Yalnız değerlendirici A", {i: a[i].bloom for i in agreed}),
         ("Yalnız değerlendirici B", {i: b[i].bloom for i in agreed}),
-        ("İki etiketten yüksek olan", {i: max(a[i].bloom, b[i].bloom, key=BLOOM_LEVELS.index) for i in agreed}),
+        ("İki etiketten yüksek olan", {i: higher_level(a[i].bloom, b[i].bloom) for i in agreed}),
     ]
     produced, topics = len(agreed), len(agreed) + len(key.get("unproduced", []))
     rows = []
