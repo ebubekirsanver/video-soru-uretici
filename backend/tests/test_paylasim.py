@@ -187,6 +187,24 @@ def test_cookie_attributes(shared):
     assert "Secure" not in http.headers["set-cookie"] and "Secure" in https.headers["set-cookie"]
 
 
+@pytest.mark.parametrize("proto", ["https", "http", "https,http", "", "x"])
+def test_forged_proxy_headers_do_not_grant_access(shared, proto):
+    """X-Forwarded-Proto yalnızca çerezin Secure işaretini belirler; erişim denetimini etkilemez."""
+    headers = {"X-Forwarded-Proto": proto, "X-Forwarded-For": "127.0.0.1", "X-Forwarded-Host": "localhost"}
+    client = TestClient(app)
+    assert client.get("/api/videos", headers=headers).status_code == 401
+    refused = client.post("/api/access", json={"code": "x" * 43}, headers=headers)
+    assert refused.status_code == 401 and "set-cookie" not in refused.headers
+    cookie = {"Cookie": f"{share.COOKIE_NAME}={share.make_cookie()}"}
+    assert client.get("/api/videos", headers=headers | cookie).status_code == 200
+    assert client.get("/api/questions", headers=headers | cookie).status_code == 404
+
+
+def test_start_script_is_ascii():
+    """Windows PowerShell 5.1, BOM'suz UTF-8 dosyadaki Türkçe karakterleri yanlış okur."""
+    assert (BACKEND_DIR.parent / "paylas.ps1").read_bytes().isascii()
+
+
 def test_old_code_and_expired_cookie(shared, monkeypatch):
     client = visitor()
     assert client.get("/api/videos").status_code == 200

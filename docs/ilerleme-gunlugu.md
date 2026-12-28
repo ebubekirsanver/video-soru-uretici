@@ -1668,3 +1668,15 @@ RAG koşulunun (AS1) altyapısı kuruldu. API, istemler, soru üretimi ve fronte
   - Betiğin üç durumu denendi: ağ hatası (durdu; seçenekle devam etti), eski paket dosyasıyla kritik uyarı (seçenekle de durdu), temiz.
   - `paylas.ps1 -Yerel` sahte modelle: `/_next/image` 404, çerezsiz `/api/videos` 401, davet bağlantısı çalıştı. Dört ekran görünmez (headless) Chrome'da 1440 ve 390 pikselde açıldı, YouTube oynatıcısı yüklendi.
 - **Bilinen sınırlar:** Denetim yalnızca bilinen açıkları ve arayüz paketlerini kapsar; Python paketleri denetlenmez. Gerçek tünel hâlâ denenmedi.
+
+## 2026-12-28: Paylaşım betiği Tailscale Funnel'a geçti (Görev 50)
+- **Cloudflare denemesinin sonucu:** `paylas.ps1` gerçekten çalıştırıldı. Geçici tünel açıldı, ama adres kullanıcının Chrome'unda `ERR_CERT_AUTHORITY_INVALID` verdi ve telefondan da girilemedi. Büyük olasılıkla ağ düzeyinde engel; kesin nedeni araştırılmadı. Tailscale Funnel boş denemede geçerli sertifikayla yanıt verdi.
+- **Ne yapıldı:** `-Tunel tailscale|cloudflare` (varsayılan `tailscale`; Cloudflare yolu değişmedi). Derlemeden önce Tailscale'in kurulu, bağlı ve girişli olduğu denetlenir; var olan bir serve / funnel ayarı varsa dokunulmaz, betik durur. Funnel ön planda ve yalnızca 127.0.0.1:3000 için açılır. Kapanışta gerçekten kapandığı denetlenir; kalan ayar varsa yalnızca o kapatılır, kapatılamazsa kırmızı uyarı ve elle kapatma komutu yazılır. Uygulamanın korumaları değişmedi.
+- **Yolda bulunan:** `tailscale funnel status` düz metin olarak, ön planda açık bir Funnel varken "No serve config" yazdı; aynı anda `--json` Funnel'ı gösteriyordu. Betik bu yüzden JSON okur. Açık Funnel 3000 portuna bakarken `-Yerel` deneme de internete açılacağı için betik bu durumda da durur (görevde yoktu, eklendi).
+- **Nasıl doğrulandı:**
+  - `pytest` (996 test), `npm test` (20) ve `npm run typecheck` geçti.
+  - Sahte `tailscale` komutuyla: kurulu değil, servis yanıt vermiyor, giriş yok, bağlı değil, çevrimdışı, var olan ayar (web ve TCP), Funnel kapalı (açma bağlantısı yazıldı), başarı, arayüzün çökmesi, kapanışta ayarın kalması, kapatılamaması ve denetlenememesi. Her denemeden sonra portlar boştu ve süreç kalmadı. Cloudflare yolu sahte `cloudflared` ile yeniden çalıştırıldı.
+  - İkinci başlatmada adres aynıyken eski kod ve eski çerez 401 aldı. `X-Forwarded-Proto: https` ile çerez `Secure`; bu başlık taklit edildiğinde erişim değişmedi. Tailscale'in başlığı kendisinin yazdığı 1.106.6 kaynak kodunda görüldü.
+  - `-Yerel` sahte modelle: dört ekran 1440 ve 390 pikselde açıldı, oynatıcı yüklendi.
+  - Bu denemeler betiğin, portu (3100) ve veri klasörü değiştirilmiş kopyasıyla yapıldı; çünkü kullanıcının boş Funnel denemesi açıktı ve 3000'e bakıyordu. Asıl betik gerçek Tailscale'de yalnızca bu ayarı görüp durmasına kadar çalıştırıldı.
+- **Bilinen sınırlar:** Betik gerçek Funnel ile açılıp kapatılmadı; telefondan erişim denenmedi. Pencere çarpıdan kapatılırsa kapanış denetimi çalışmaz.

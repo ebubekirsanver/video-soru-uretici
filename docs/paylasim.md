@@ -4,7 +4,7 @@ Uygulamayı kendi bilgisayarınızdan birkaç tanıdığınıza açar. Bilgisaya
 
 ## Başlatma
 
-1. Bir kez: `winget install --id Cloudflare.cloudflared`, sonra yeni bir PowerShell penceresi açın.
+1. Bir kez: `winget install --id Tailscale.Tailscale`, giriş yapın, sonra yeni bir PowerShell penceresi açın. Funnel hesabınızda açık değilse betik açma bağlantısını yazar.
 2. `npm run dev` ve `uvicorn` açıksa kapatın (3000 ve 8000 portları boş olmalı; betik onları kendisi kapatmaz).
 3. Depo kökünde:
 
@@ -16,10 +16,23 @@ Betik önce paketleri denetler (aşağıda), sonra başlatır. Yaklaşık bir da
 
 | Seçenek | Ne yapar |
 |---|---|
-| (yok) | Yeni davet kodu üretir; eski kodla girenler dışarıda kalır |
-| `-AyniKod` | Önceki kodu kullanır. Tünel adresi yine değişir, bu yüzden yeni bağlantıyı göndermek gerekir |
+| (yok) | Tailscale Funnel ile açar, yeni davet kodu üretir; eski bağlantı ve eski çerezler geçersiz olur |
+| `-AyniKod` | Önceki kodu kullanır. Tailscale adresi sabit olduğu için eski davet bağlantısı yine çalışır |
+| `-Tunel cloudflare` | Tailscale yerine Cloudflare geçici tüneli; adres her seferinde değişir |
 | `-Yerel` | Tünel açmaz; bağlantı yalnızca bu bilgisayarda çalışır (deneme için). Üretim yine ücretlidir |
 | `-DenetimsizDevam` | Paket denetimi yapılamadıysa (ör. npm sunucusuna ulaşılamıyorsa) yine de başlatır. Bulunan bir açığı geçmez |
+
+## Tünel
+
+| | Tailscale Funnel (varsayılan) | Cloudflare geçici tüneli |
+|---|---|---|
+| Adres | Sabit: `https://<cihaz adı>.<ağ adı>.ts.net` | Her seferinde rastgele |
+| Hesap | Gerekir (yalnızca size; ziyaretçiye gerekmez) | Gerekmez |
+| Durum | Boş denemede geçerli sertifikayla yanıt verdi (2026-12-28) | 2026-12-28'de tünel açıldı, ama adres Chrome'da `ERR_CERT_AUTHORITY_INVALID` verdi ve telefondan da açılmadı. Büyük olasılıkla ağ düzeyinde engel; kesin nedeni araştırılmadı |
+
+- **Tarayıcı sertifika uyarısı verirse devam etmeyin.** Bağlantının arasına başka biri girmiş olabilir; "yine de ilerle" demek davet kodunu ona verebilir. Bunu davet ettiğiniz kişilere de söyleyin.
+- **Tailscale adresinde bilgisayarınızın adı görünür.** Adres sertifika kayıtlarında herkese açıktır; bağlantıyı bilmeyenler de adresi bulabilir. İçeriyi koruyan davet kodudur. Ad, Tailscale yönetim sayfasından değiştirilebilir.
+- Betik başlarken Tailscale'de açık bir serve ya da funnel ayarı bulursa ona dokunmaz, ne olduğunu yazıp durur. Elle açtığınız bir `tailscale funnel` denemesi varsa önce o pencerede Ctrl+C yapın.
 
 ## Paylaşmadan önce paket denetimi
 
@@ -30,7 +43,15 @@ Betik önce paketleri denetler (aşağıda), sonra başlatır. Yaklaşık bir da
 
 ## Durdurma
 
-Betiğin penceresinde **Ctrl+C**. Betik yalnızca kendi başlattığı süreçleri kapatır. Pencereyi çarpıdan kapatmak yerine Ctrl+C kullanın.
+Betiğin penceresinde **Ctrl+C**. Betik yalnızca kendi başlattığı süreçleri kapatır. Pencereyi çarpıdan kapatmak yerine Ctrl+C kullanın; kapanış denetimi yalnızca o zaman yapılır.
+
+Tailscale kullanıldıysa betik Funnel'ın kapandığını denetler ve yazar. Kapatamazsa kırmızı yazıyla bildirir. Kendiniz denetlemek için:
+
+```powershell
+tailscale funnel status --json
+```
+
+Çıktı `{}` ya da `null` ise açık bir şey yoktur. `--json` olmadan bakmayın: ön planda çalışan Funnel açıkken de "No serve config" yazabiliyor. Adresiniz hâlâ görünüyorsa: `tailscale funnel --https=443 off`, o da yetmezse `tailscale funnel reset` (bütün paylaşım ayarlarını siler).
 
 ## Ziyaretçi ne yapabilir
 
@@ -60,7 +81,7 @@ Hepsi `backend/data/` altında ve git dışında: `paylasim.db` (videolar, setle
 - **Harcama:** Sınırlar iş sayısını sınırlar, tutarı değil. OpenAI hesabında ayrıca aylık harcama sınırı koyun.
 - **Sunucu yeniden başlarsa** süren ve bekleyen işler kaybolur; ekran "İş yarıda kaldı, yeniden deneyin" der. Sekme kapatılıp yeniden açıldıysa bu yazı çıkmayabilir.
 - **İşler sırayla yapılır.** İki kişi aynı anda üretirse ikincisi bekler. İlk soru üretimi, gömme modeli yüklendiği için daha uzun sürer.
-- **Trafik Cloudflare üzerinden geçer.** Geçici tünelin adresi rastgeledir ve sürekliliği garanti edilmez.
+- **Trafik başka bir şirketin ağından geçer.** Funnel'da şifre sizin bilgisayarınızda çözülür; Cloudflare geçici tünelinde Cloudflare'de çözülür ve sürekliliği garanti edilmez.
 - **YouTube engeli:** Altyazılar sizin internet bağlantınızdan çekilir; çok sayıda yeni video YouTube'un sizi geçici olarak engellemesine yol açabilir.
 - Doğru cevaplar alıştırma yanıtının içindedir; sınav için kullanılmaz.
 
