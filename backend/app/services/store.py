@@ -91,7 +91,10 @@ _V3 = (
     "ALTER TABLE videos ADD COLUMN detailed_summary_at TEXT",
 )
 
-_MIGRATIONS = (_V1, _V2, _V3)  # sıra: sürüm 0 -> 1, 1 -> 2, 2 -> 3
+# Sürüm 4: paylaşım modunun günlük üretim sayıları (app/routers_jobs.py)
+_V4 = ("CREATE TABLE daily_usage (day TEXT NOT NULL, kind TEXT NOT NULL, used INTEGER NOT NULL, PRIMARY KEY (day, kind))",)
+
+_MIGRATIONS = (_V1, _V2, _V3, _V4)  # sıra: sürüm 0 -> 1, 1 -> 2, 2 -> 3, 3 -> 4
 SCHEMA_VERSION = len(_MIGRATIONS)  # PRAGMA user_version
 
 # Sorunun son kararı (varsa)
@@ -303,6 +306,23 @@ def list_videos() -> list[dict]:
             "FROM videos v ORDER BY last_activity DESC, v.rowid DESC").fetchall()
     return [{"video_id": v["video_id"], "title": v["title"], "duration_seconds": v["duration_seconds"],
              "has_summary": v["summary"] is not None or v["detailed_summary"] is not None, "last_set": latest.get(v["video_id"])} for v in videos]
+
+
+# --- Paylaşım modunun günlük sınırı -----------------------------------------------------
+
+
+def daily_usage(day: str, kind: str) -> int:
+    with _connect() as conn:
+        row = conn.execute("SELECT used FROM daily_usage WHERE day = ? AND kind = ?", (day, kind)).fetchone()
+    return row["used"] if row else 0
+
+
+def use_daily(day: str, kind: str, limit: int) -> bool:
+    """Günlük haktan bir tane düşer; hak kalmadıysa düşmez ve False döner."""
+    with _transaction() as conn:
+        conn.execute("INSERT INTO daily_usage VALUES (?, ?, 0) ON CONFLICT DO NOTHING", (day, kind))
+        return conn.execute("UPDATE daily_usage SET used = used + 1 WHERE day = ? AND kind = ? AND used < ?",
+                            (day, kind, limit)).rowcount == 1
 
 
 # --- Öğrenci alıştırması ----------------------------------------------------------------

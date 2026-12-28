@@ -408,9 +408,9 @@ def test_version_2_database_is_migrated_without_loss(monkeypatch):
     snapshot = lambda: [execute(f"SELECT * FROM {t}") for t in tables] + [execute(f"SELECT {columns} FROM videos")]
     before = snapshot()
     monkeypatch.setattr(store, "_MIGRATIONS", migrations)
-    monkeypatch.setattr(store, "SCHEMA_VERSION", 3)
+    monkeypatch.setattr(store, "SCHEMA_VERSION", len(migrations))
     video = client.get(f"/api/videos/{VID}").json()
-    assert execute("PRAGMA user_version") == [(3,)] and snapshot() == before
+    assert execute("PRAGMA user_version") == [(len(migrations),)] and snapshot() == before
     assert video["summary"] == "Eski özet." and video["detailed_summary"] is None and video["sets"][0]["set_id"] == set_id
 
 

@@ -1,4 +1,5 @@
 import AppHeader from "@/components/app-header";
+import { SHARE_MODE } from "@/lib/config";
 import ExampleFrame from "./example-frame";
 import styles from "./home.module.css";
 import SummaryForm from "./summary-form";
@@ -17,6 +18,12 @@ export default function Home() {
               alın.
             </p>
             <SummaryForm />
+            {SHARE_MODE && (
+              <p>
+                Bu bir bitirme projesi denemesidir. Eklediğiniz videolar ve sorular bu bağlantıya sahip diğer kişilere de
+                görünür.
+              </p>
+            )}
           </div>
           {/* Sabit içerik; gerçek veri sanılmasın diye "Örnek" yazar */}
           <aside className={styles.example} aria-label="Örnek soru">

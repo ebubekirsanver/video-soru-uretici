@@ -19,6 +19,7 @@ from app.services.metrics import RunMetrics, error_record
 from app.services.runs import save_run
 from app.services.text_clean import clean_transcript
 from app.services.video_title import fetch_title
+from app.share import refuse_when_shared
 
 router = APIRouter(prefix="/api/videos", tags=["video"])
 
@@ -80,7 +81,7 @@ def _ensure_detailed(url: str, video_id: str, endpoint: str, llm: LLMClient, kee
         _finished[video_id] = _finished.get(video_id, 0) + 1
 
 
-@router.post("", response_model=VideoResponse)
+@router.post("", response_model=VideoResponse, dependencies=[Depends(refuse_when_shared)])
 def create_video(body: VideoRequest, llm: LLMClient = Depends(get_summary_llm)) -> VideoResponse:
     """Kayıtlı özeti (eski ya da ayrıntılı) döndürür; yoksa ayrıntılı özet üretip saklar.
 
@@ -96,7 +97,7 @@ def create_video(body: VideoRequest, llm: LLMClient = Depends(get_summary_llm)) 
     return VideoResponse(**store.get_video(video_id))
 
 
-@router.post("/{video_id}/summary", response_model=VideoResponse)
+@router.post("/{video_id}/summary", response_model=VideoResponse, dependencies=[Depends(refuse_when_shared)])
 def create_detailed_summary(
     video_id: str, body: DetailedSummaryRequest = DetailedSummaryRequest(), llm: LLMClient = Depends(get_summary_llm)
 ) -> VideoResponse:

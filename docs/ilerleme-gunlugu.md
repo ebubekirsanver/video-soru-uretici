@@ -1641,3 +1641,21 @@ RAG koşulunun (AS1) altyapısı kuruldu. API, istemler, soru üretimi ve fronte
 - **Ne yapıldı (güvenlik):** `.env.example`'da gerçek anahtar olmadığını denetleyen test eklendi; hata iletisi dosyanın içeriğini göstermez.
 - **Nasıl doğrulandı:** `pytest` (951 test, sahte modelle), `npm test` (14) ve `npm run typecheck` geçti.
 - **Bilinen sınırlar:** `summary-v5.1` gerçek çağrıyla denenmedi; alıntı sayısını artırdığı gösterilmedi. Özetin doğruluğunu denetleyen bir adım yok.
+
+## 2026-12-28: Paylaşım modu, 2-3 kişilik geçici deneme (Görev 48)
+- **Neden:** Prototip birkaç tanıdığa açılıp yorum alınacak. Uygulamada giriş yoktu; adresi bilen herkes OpenAI ücreti doğurabilirdi. Ayrıca uzun süren istekleri tünel kesebilir. Kalıcı yayın değildir; kullanım [paylasim.md](paylasim.md).
+- **Ne yapıldı (erişim):** `SHARE_MODE` açıkken `/health`, davet kodu girişi ve alıştırma okuma dışındaki her istek erişim çerezi ister. Kod adresin `#` sonrasında durur; çerezde kod değil, ondan türetilen imza vardır (7 gün). Kod değişince eski çerezler geçersizdir. Kod boş ya da kısaysa sunucu başlamaz.
+- **Ne yapıldı (arka plan işleri):** `POST /api/jobs` işi sıraya koyup hemen döner, arayüz 2,5 saniyede bir sorar. Tek işçi, işler sırayla. Sayfa yenilenince süren iş yeniden bulunur. Arayüz paylaşım kapalıyken de bu yolu kullanır. Var olan `POST /api/videos` ve `POST /api/sets` duruyor.
+- **Ne yapıldı (sınırlar, yalnızca paylaşım modunda):** Günde 10 yeni özet, 10 yeni soru seti, en çok 60 dakikalık video, en çok 5 bekleyen iş. Destek kontrolü ve yeniden özet çıkarma kapalı. Sayılar yeni `daily_usage` tablosunda (şema sürümü 4; var olan veriler değişmez).
+- **Ne yapıldı (dışarıya açık yollar):** Backend 127.0.0.1'de kalır; Next.js yalnızca altı yolu aktarır, backend aynı listeyi ayrıca denetler. Hata metinlerinden yerel yol ve iç ayrıntı çıkarıldı.
+- **Ne yapıldı (betik):** `paylas.ps1` ayrı veritabanıyla backend'i, arayüzü ve tüneli başlatır, davet bağlantısını yazar, Ctrl+C'de yalnızca kendi süreçlerini kapatır. `-Yerel` tünelsiz, `-AyniKod` önceki kodla.
+- **Görevde yazmayan kararlar:** Paylaşım modunda `POST /api/videos`, `POST /api/videos/{id}/summary` ve `POST /api/sets` 403 verir; yoksa günlük sınır atlanabilirdi. Soru isteğinde yalnızca arayüzün gönderdiği seçenekler kabul edilir. Çalıştırma kayıtları deneylerinkine karışmasın diye `backend/data/paylasim-runs/` altına yazılır.
+- **Nasıl doğrulandı:**
+  - `pytest` (990 test, sahte modelle), `npm test` (20), `npm run typecheck` ve `npm run build` geçti.
+  - `paylas.ps1 -Yerel` ve sahte bir `cloudflared` ile tünelli yol, sahte OpenAI sunucusuyla çalıştırıldı. Görünmez (headless) Chrome'da davet, yanlış kod, özet, sayfa yenileme, iki soru üretim biçimi, onay, çerezsiz alıştırma, uzun video ve "yarıda kaldı" iletisi denendi; gerçek YouTube oynatıcısı güvenlik başlıklarıyla açıldı. Kapalı yolların 404 verdiği `curl` ile görüldü.
+  - Dolu port, eksik `cloudflared`, süreçlerden birinin durması ve Ctrl+C denendi; geride süreç kalmadı.
+  - Denemede bulunan hata: Türkçe Windows'ta büyük-küçük harf duyarsız eşleştirme "I" harfini tanımadığı için `-AyniKod` geçerli kodu reddediyordu; düzeltildi.
+- **Bilinen sınırlar:**
+  - **Gerçek tünel, gerçek model ve başka bir cihaz ya da telefon denenmedi.** Betik penceresini çarpıdan kapatmak denenmedi.
+  - İşler bellektedir; sunucu yeniden başlarsa süren iş kaybolur.
+  - Bağlantıyı bilen herkes aynı yetkiyle girer; kim ne yaptı kaydı yoktur. Sınırlar iş sayısını sınırlar, tutarı değil.

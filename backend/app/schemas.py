@@ -386,3 +386,30 @@ class PracticeResponse(BaseModel):
     title: str | None
     duration_seconds: float | None
     questions: list[PracticeQuestion]
+
+
+# --- Arka plan işleri (Görev 48) ---
+
+
+class SummaryJobRequest(VideoRequest):
+    kind: Literal["summary"]
+    detailed: bool = Field(default=False, description="true: eski biçimli özeti olan kayıtlı videoya da ayrıntılı özet çıkarır")
+    regenerate: bool = Field(default=False, description="true: kayıtlı ayrıntılı özet olsa da yeniden üretir (ücretli)")
+
+
+class QuestionsJobRequest(SetRequest):
+    kind: Literal["questions"]
+
+
+class JobErrorOut(BaseModel):
+    status_code: int = Field(description="Aynı istek doğrudan yapılsaydı dönecek HTTP kodu")
+    detail: str
+
+
+class JobOut(BaseModel):
+    job_id: str
+    kind: Literal["summary", "questions"]
+    video_id: str
+    status: Literal["queued", "running", "done", "failed"]
+    result_id: str | None = Field(description="summary: video kimliği; questions: set kimliği (hiç soru çıkmadıysa null)")
+    error: JobErrorOut | None

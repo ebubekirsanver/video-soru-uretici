@@ -153,7 +153,7 @@ def v1_database():
 
 def test_version_1_database_is_migrated_without_loss(v1_database):
     data = client.get("/api/sets/set-a").json()
-    assert rows("PRAGMA user_version") == [(3,)] and [rows(sql) for sql in V1_DATA] == v1_database
+    assert rows("PRAGMA user_version") == [(store.SCHEMA_VERSION,)] and [rows(sql) for sql in V1_DATA] == v1_database
     assert [(q["question"], q["status"], q["note"]) for q in data["questions"]] == [
         ("Işık?", "approved", "iyi"), ("Gölge?", "rejected", "ığüş")]
     assert data["practice_token"] is None and data["title"] is None

@@ -37,6 +37,14 @@ class Settings(BaseSettings):
     # Soru setleri ve öğretmen kararları (Aşama 13): SQLite dosyası, git dışında
     app_db: Path = BACKEND_DIR / "data" / "uygulama.db"
 
+    # Paylaşım modu (app/share.py): birkaç kişilik geçici deneme. Kapalıyken aşağıdakilerin hiçbiri kullanılmaz.
+    # Bu ayarları paylas.ps1 verir; mod açık ama kod boşsa sunucu başlamaz
+    share_mode: bool = False
+    share_code: str = ""
+    share_daily_summaries: int = 10
+    share_daily_sets: int = 10
+    share_max_minutes: int = 60
+
     @property
     def transcript_language_list(self) -> list[str]:
         return [d.strip() for d in self.transcript_languages.split(",") if d.strip()]

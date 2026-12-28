@@ -1,0 +1,63 @@
+# Paylaşım modu (2-3 kişilik geçici deneme)
+
+Uygulamayı kendi bilgisayarınızdan birkaç tanıdığınıza açar. Bilgisayar kapanınca, uykuya geçince ya da betik durunca deneme de kapanır. **Kalıcı yayın değildir.**
+
+## Başlatma
+
+1. Bir kez: `winget install --id Cloudflare.cloudflared`, sonra yeni bir PowerShell penceresi açın.
+2. `npm run dev` ve `uvicorn` açıksa kapatın (3000 ve 8000 portları boş olmalı; betik onları kendisi kapatmaz).
+3. Depo kökünde:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\paylas.ps1
+```
+
+Yaklaşık bir dakika sonra davet bağlantısı yazılır. Yalnızca güvendiğiniz kişilere gönderin.
+
+| Seçenek | Ne yapar |
+|---|---|
+| (yok) | Yeni davet kodu üretir; eski kodla girenler dışarıda kalır |
+| `-AyniKod` | Önceki kodu kullanır. Tünel adresi yine değişir, bu yüzden yeni bağlantıyı göndermek gerekir |
+| `-Yerel` | Tünel açmaz; bağlantı yalnızca bu bilgisayarda çalışır (deneme için). Üretim yine ücretlidir |
+
+## Durdurma
+
+Betiğin penceresinde **Ctrl+C**. Betik yalnızca kendi başlattığı süreçleri kapatır. Pencereyi çarpıdan kapatmak yerine Ctrl+C kullanın.
+
+## Ziyaretçi ne yapabilir
+
+Özet çıkarır, soru üretir, onaylar, alıştırma çözer. Herkes aynı videoları ve setleri görür ve kararları değiştirebilir; kişiye özel hesap yoktur. Alıştırma bağlantısı (`/alistirma/...`) davet olmadan da açılır.
+
+## Sınırlar
+
+| Sınır | Değer | Ayar |
+|---|---|---|
+| Günlük yeni özet (herkes için toplam) | 10 | `SHARE_DAILY_SUMMARIES` |
+| Günlük yeni soru seti (herkes için toplam) | 10 | `SHARE_DAILY_SETS` |
+| Video süresi | 60 dakika | `SHARE_MAX_MINUTES` |
+| Sırada bekleyen iş | 5 | (sabit) |
+
+- Gün Türkiye saatine göre değişir. Kayıtlı özeti açmak haktan düşmez. Model çağrısı başladıktan sonra başarısız olan iş haktan düşer, çünkü ücreti doğmuş olabilir.
+- Süre, altyazının bittiği andır; videonun gerçek süresi biraz daha uzun olabilir.
+- Alıntı destek kontrolü ve "Özeti yeniden çıkar" kapalıdır. Ana deney videoları burada da reddedilir.
+- Değer değiştirmek için betikten önce aynı pencerede: `$env:SHARE_DAILY_SETS = '5'`.
+
+## Veriler nerede
+
+Hepsi `backend/data/` altında ve git dışında: `paylasim.db` (videolar, setler, kararlar, günlük sayılar), `paylasim-runs/` (çalıştırma kayıtları), `paylasim-gunluk/` (sunucu günlükleri), `paylasim-kodu.txt` (davet kodu). Kendi `uygulama.db` dosyanız kullanılmaz. Altyazı önbelleği (`backend/transcripts/`) ve arama dizini (`backend/chroma/`) ortaktır. Denemeyi sıfırlamak için betik kapalıyken `paylasim.db` dosyasını silin; günlük sayılar da sıfırlanır.
+
+## Bilinen riskler
+
+- **Davet bağlantısı anahtardır.** Eline geçiren herkes girer. Şüphelenirseniz Ctrl+C yapıp yeni kodla başlatın.
+- **Harcama:** Sınırlar iş sayısını sınırlar, tutarı değil. OpenAI hesabında ayrıca aylık harcama sınırı koyun.
+- **Sunucu yeniden başlarsa** süren ve bekleyen işler kaybolur; ekran "İş yarıda kaldı, yeniden deneyin" der. Sekme kapatılıp yeniden açıldıysa bu yazı çıkmayabilir.
+- **İşler sırayla yapılır.** İki kişi aynı anda üretirse ikincisi bekler. İlk soru üretimi, gömme modeli yüklendiği için daha uzun sürer.
+- **Trafik Cloudflare üzerinden geçer.** Geçici tünelin adresi rastgeledir ve sürekliliği garanti edilmez.
+- **YouTube engeli:** Altyazılar sizin internet bağlantınızdan çekilir; çok sayıda yeni video YouTube'un sizi geçici olarak engellemesine yol açabilir.
+- Doğru cevaplar alıştırma yanıtının içindedir; sınav için kullanılmaz.
+
+## Dışarıya açık olanlar
+
+Tünel yalnızca Next.js'i (3000) görür; backend 127.0.0.1:8000'dedir. Next.js yalnızca `/api/access`, `/api/jobs`, `/api/videos`, `/api/sets`, `/api/practice` ve `/health` yollarını aktarır; backend aynı listeyi ayrıca denetler (`backend/app/share.py`). `/docs`, `/openapi.json`, `/api/transcript`, `/api/questions`, `/api/summary` ve `/api/topics` dışarıdan 404 verir.
+
+`/health`, `/api/access` ve alıştırma okuma dışındaki her istek erişim çerezi ister (7 gün, HttpOnly). Çerezde kod değil, ondan türetilen imza durur.

@@ -13,6 +13,7 @@ def _runs_disabled_by_default(monkeypatch, tmp_path):
     Ortam değişkeni .env dosyasından önce gelir; ayar önbelleği her testte temizlenir.
     """
     monkeypatch.setenv("SAVE_RUNS", "false")
+    monkeypatch.setenv("SHARE_MODE", "false")
     monkeypatch.setenv("TRANSCRIPT_CACHE", "false")
     monkeypatch.setenv("APP_DB", str(tmp_path / "veri" / "uygulama.db"))
     get_settings.cache_clear()

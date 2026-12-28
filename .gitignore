@@ -36,6 +36,7 @@ alan-ogretmeni*.xlsx
 # Node
 node_modules/
 .next/
+.next-paylasim/
 # Next.js'in kendi ürettiği dosyalar
 next-env.d.ts
 *.tsbuildinfo

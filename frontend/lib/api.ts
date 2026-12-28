@@ -1,7 +1,7 @@
 // Backend ile konuşan istek kodu. Bileşenler fetch'i doğrudan kullanmaz, buradaki fonksiyonları çağırır.
 // Türler backend/app/schemas.py ile aynıdır; orası değişirse burası da güncellenmeli.
 
-import { API_URL } from "./config";
+import { API_URL, SHARE_MODE } from "./config";
 
 export interface SummaryTopic {
   title: string;
@@ -13,6 +13,20 @@ export interface SummaryTopic {
 
 /** AS1 koşulu. rag: konu için erişilen transkript parçaları; full: transkriptin tamamı. */
 export type ContextMode = "full" | "rag";
+
+/** Arka planda yapılacak iş (backend/app/routers_jobs.py). summary: kayıtlı özet varsa iş bitmiş döner. */
+export type JobRequest =
+  | { kind: "summary"; url: string; detailed?: boolean; regenerate?: boolean }
+  | ({ kind: "questions" } & SetRequest);
+
+export interface Job {
+  job_id: string;
+  kind: "summary" | "questions";
+  video_id: string;
+  status: "queued" | "running" | "done" | "failed";
+  result_id: string | null; // summary: video kimliği; questions: set kimliği (hiç soru çıkmadıysa null)
+  error: { status_code: number; detail: string } | null;
+}
 
 export interface SetRequest {
   url: string;
@@ -152,6 +166,9 @@ export interface PracticeResponse {
 
 /** Hatanın türü: arayüz her birine ayrı, sade bir Türkçe mesaj gösterir. */
 export type ApiErrorKind =
+  | "no_access" // 401: paylaşım modunda erişim çerezi yok ya da geçersiz
+  | "limit" // 403, 413, 429: deneme sürümünün sınırı; açıklama sunucudan gelir
+  | "job_lost" // sunucu işi tanımıyor (yeniden başlamış)
   | "invalid_url" // 422: backend bağlantıyı geçersiz buldu
   | "invalid_request" // 422: istek gövdesi şemaya uymadı (doğrulama listesi)
   | "transcript_unavailable" // 404: altyazı yok / kapalı / video erişilemiyor / temizlikten sonra boş
@@ -180,16 +197,11 @@ export class ApiError extends Error {
   }
 }
 
-const DEFAULT_TIMEOUT_MS = 180_000;
-// Ayrıntılı özet tek model çağrısıdır, ama akıl yürüten model yanıttan önce uzun süre çalışabilir
-const SUMMARY_TIMEOUT_MS = 600_000;
-// Konu + Bloom soru üretimi: konu çıkarma, konu başına bir model çağrısı ve ilk istekte
-// BGE-M3 gömme modelinin yüklenmesi (yaklaşık 1 dakika) nedeniyle daha uzun sürer
-const TOPIC_QUESTIONS_TIMEOUT_MS = 300_000;
+// Uzun üretimler arka planda yapılır (lib/jobs.ts); isteklerin kendisi kısa sürer
+const TIMEOUT_MS = 20_000;
 
 interface RequestOptions {
   signal?: AbortSignal; // bileşen kapanınca isteği iptal etmek için
-  timeoutMs?: number;
 }
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
@@ -209,6 +221,8 @@ function readDetail(body: unknown): string | null {
 }
 
 function kindForStatus(status: number, body: unknown, notFound: ApiErrorKind): ApiErrorKind {
+  if (status === 401) return "no_access";
+  if (status === 403 || status === 413 || status === 429) return "limit";
   if (status === 422) {
     // Bağlantı hatası metin, şema hatası liste olarak gelir
     const isList = Boolean(body && typeof body === "object" && Array.isArray((body as { detail?: unknown }).detail));
@@ -222,7 +236,8 @@ function kindForStatus(status: number, body: unknown, notFound: ApiErrorKind): A
     if (detail?.includes("Ana deney listesi")) return "protected_list_unavailable";
     return detail?.includes("YouTube") && detail.includes("engelledi") ? "youtube_blocked" : "llm_not_configured";
   }
-  if (status === 502) return "llm_failed";
+  // Açıklaması olmayan 502 backend'den değil, tünelden ya da ara sunucudan gelir
+  if (status === 502 && readDetail(body)) return "llm_failed";
   return "server";
 }
 
@@ -236,7 +251,7 @@ async function requestJson<T>(
   options: RequestOptions = {},
   notFound: ApiErrorKind = "transcript_unavailable", // 404'ün anlamı uç noktaya göre değişir
 ): Promise<T> {
-  const timeout = AbortSignal.timeout(options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  const timeout = AbortSignal.timeout(TIMEOUT_MS);
   const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
 
   let res: Response;
@@ -260,21 +275,32 @@ async function requestJson<T>(
   return body as T;
 }
 
-const STORE_TIMEOUT_MS = 20_000; // model çağrısı yok; yerel kayıt okunur ya da yazılır
-
 function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
-  return requestJson<T>(path, { cache: "no-store" }, { signal, timeoutMs: STORE_TIMEOUT_MS }, "not_found");
+  return requestJson<T>(path, { cache: "no-store" }, { signal }, "not_found");
 }
 
-/** Videonun özetini getirir; kayıtlı değilse sunucu özeti çıkarır (ücretli model çağrısı) ve saklar. */
-export function createVideo(url: string, signal?: AbortSignal): Promise<VideoResponse> {
-  return postJson<VideoResponse>("/api/videos", { url }, { signal, timeoutMs: SUMMARY_TIMEOUT_MS });
+/** Davet kodunu erişim çerezine çevirir (yalnızca paylaşım modu). */
+export function openAccess(code: string): Promise<unknown> {
+  return postJson("/api/access", { code });
 }
 
-/** Kayıtlı videonun ayrıntılı özetini çıkarır (ücretli model çağrıları).
- *  Kayıtlı özet varsa o döner; `regenerate` ise yeniden üretilir ve başarılı olursa eskisinin yerine geçer. */
-export function createDetailedSummary(videoId: string, regenerate = false): Promise<VideoResponse> {
-  return postJson<VideoResponse>(`/api/videos/${encodeURIComponent(videoId)}/summary`, { regenerate }, { timeoutMs: SUMMARY_TIMEOUT_MS });
+/** Özet ya da soru üretimini sıraya koyar ve hemen döner. Aynı video ve tür için süren iş varsa onu verir. */
+export function createJob(request: JobRequest, signal?: AbortSignal): Promise<Job> {
+  return postJson<Job>("/api/jobs", request, { signal }, "not_found");
+}
+
+export function getJob(jobId: string, signal?: AbortSignal): Promise<Job> {
+  return getJson<Job>(`/api/jobs/${encodeURIComponent(jobId)}`, signal);
+}
+
+/** Videonun süren işleri. */
+export function getActiveJobs(videoId: string, signal?: AbortSignal): Promise<Job[]> {
+  return getJson<Job[]>(`/api/jobs?video_id=${encodeURIComponent(videoId)}`, signal);
+}
+
+/** Başarısız işin hatası, aynı istek doğrudan yapılmış gibi. */
+export function jobError(error: { status_code: number; detail: string }): ApiError {
+  return new ApiError(kindForStatus(error.status_code, error, "transcript_unavailable"), error.status_code, error.detail);
 }
 
 /** Kayıtlı videolar, en son işlem yapılan üstte. */
@@ -284,11 +310,6 @@ export function getVideos(signal?: AbortSignal): Promise<VideoSummary[]> {
 
 export function getVideo(videoId: string, signal?: AbortSignal): Promise<VideoResponse> {
   return getJson<VideoResponse>(`/api/videos/${encodeURIComponent(videoId)}`, signal);
-}
-
-/** Konu + Bloom sorularını üretir ve öğretmen onayı için saklar. */
-export function createSet(request: SetRequest, signal?: AbortSignal): Promise<SetResponse> {
-  return postJson<SetResponse>("/api/sets", request, { signal, timeoutMs: TOPIC_QUESTIONS_TIMEOUT_MS });
 }
 
 /** Saklanan setler, yeniden eskiye. */
@@ -303,7 +324,7 @@ export function getSet(setId: string, signal?: AbortSignal): Promise<SetResponse
 
 /** Öğrenci bağlantısının kodunu üretir; kod varsa aynısı döner. */
 export function createPractice(setId: string): Promise<{ practice_token: string }> {
-  return postJson(`/api/sets/${encodeURIComponent(setId)}/practice`, {}, { timeoutMs: STORE_TIMEOUT_MS }, "not_found");
+  return postJson(`/api/sets/${encodeURIComponent(setId)}/practice`, {}, undefined, "not_found");
 }
 
 /** Öğrencinin göreceği sorular: yalnızca o anda onaylı olanlar. */
@@ -316,7 +337,7 @@ export function sendDecision(setId: string, questionId: string, body: DecisionRe
   return postJson<DecisionResponse>(
     `/api/sets/${encodeURIComponent(setId)}/questions/${encodeURIComponent(questionId)}/decision`,
     body,
-    { timeoutMs: STORE_TIMEOUT_MS },
+    undefined,
     "not_found",
   );
 }
@@ -327,6 +348,12 @@ export function describeError(err: unknown): { title: string; detail: string | n
     return { title: "Beklenmeyen bir hata oluştu.", detail: err instanceof Error ? err.message : null };
   }
   switch (err.kind) {
+    case "no_access":
+      return { title: "Bu sayfayı açmak için size gönderilen davet bağlantısını kullanın.", detail: null };
+    case "limit":
+      return { title: err.detail ?? "Deneme sürümünün sınırına ulaşıldı.", detail: null };
+    case "job_lost":
+      return { title: "İş yarıda kaldı, yeniden deneyin.", detail: null };
     case "invalid_url":
       return { title: "Bağlantı geçerli bir YouTube videosu değil.", detail: err.detail };
     case "invalid_request":
@@ -335,6 +362,7 @@ export function describeError(err: unknown): { title: string; detail: string | n
       // Backend'in mesajları zaten Türkçe ve sade (ör. "Bu videoda altyazılar kapalı.")
       return { title: "Bu videonun altyazısı alınamadı.", detail: err.detail };
     case "llm_not_configured":
+      if (SHARE_MODE) return { title: "Üretim şu an yapılamıyor.", detail: "Bağlantıyı gönderen kişiye haber verin." };
       return {
         title: "Sunucuda OpenAI API anahtarı tanımlı değil.",
         detail: "Backend'deki .env dosyasına OPENAI_API_KEY eklenip sunucu yeniden başlatılmalı.",
@@ -360,12 +388,13 @@ export function describeError(err: unknown): { title: string; detail: string | n
       // Ayrıntı OpenAI'den geldiği için İngilizce olabilir; başlık sade Türkçe
       return { title: "Yapay zekâ servisinden geçerli bir yanıt alınamadı. Biraz sonra yeniden deneyin.", detail: err.detail };
     case "network":
+      if (SHARE_MODE) return { title: "Sunucuya ulaşılamadı.", detail: "Deneme kapatılmış olabilir. Bağlantıyı gönderen kişiye sorun." };
       return {
         title: "Sunucuya ulaşılamadı.",
         detail: `Backend çalışıyor mu? Adres: ${API_URL}. Sayfayı localhost:3000 adresinden açtığınızdan emin olun.`,
       };
     case "timeout":
-      return { title: "Sunucu zamanında yanıt vermedi.", detail: "Video uzunsa işlem uzun sürebilir; biraz sonra yeniden deneyin." };
+      return { title: "Sunucu zamanında yanıt vermedi.", detail: "Biraz sonra yeniden deneyin." };
     default:
       return {
         title: "Sunucuda beklenmeyen bir hata oluştu.",

@@ -5,10 +5,12 @@ import { useCallback, useRef, useState } from "react";
 import AppHeader from "@/components/app-header";
 import ErrorBox from "@/components/error-box";
 import ui from "@/components/ui.module.css";
+import { QUEUED_TEXT, useJob } from "@/components/use-job";
 import { useLoad } from "@/components/use-load";
 import VideoBox from "@/components/video-box";
 import { useYouTubePlayer } from "@/components/youtube-player";
-import { ApiError, createDetailedSummary, describeError, getVideo, type VideoResponse } from "@/lib/api";
+import { describeError, getVideo, type VideoResponse } from "@/lib/api";
+import { SHARE_MODE } from "@/lib/config";
 import { formatTimestamp } from "@/lib/format";
 import { videoTitle } from "@/lib/videos";
 import DetailedSummary from "./detailed-summary";
@@ -81,7 +83,7 @@ function Video({ initial }: { initial: VideoResponse }) {
         {video.detailed_summary ? (
           <>
             <DetailedSummary data={video.detailed_summary} onPlay={play} />
-            <CreateSummary videoId={video.video_id} label="Özeti yeniden çıkar" regenerate onReady={showNew} />
+            {!SHARE_MODE && <CreateSummary videoId={video.video_id} label="Özeti yeniden çıkar" regenerate onReady={showNew} />}
           </>
         ) : video.summary === null ? (
           <div className={styles.create}>
@@ -142,25 +144,14 @@ interface CreateProps {
 /** Ayrıntılı özeti istenince üretir. Üretim sürerken ve başarısız olursa sayfadaki eski özet yerinde kalır. */
 function CreateSummary({ videoId, label, regenerate = false, onReady }: CreateProps) {
   const [confirming, setConfirming] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const { phase, busy, error, start } = useJob(`ozet:${videoId}`, async () => onReady(await getVideo(videoId)), { videoId, kind: "summary" });
 
-  async function create() {
+  function create() {
     if (busy) return;
     setConfirming(false);
-    setBusy(true);
-    setError(null);
-    try {
-      onReady(await createDetailedSummary(videoId, regenerate));
-    } catch (err) {
-      setError(err);
-    }
-    setBusy(false);
+    start({ kind: "summary", url: `https://www.youtube.com/watch?v=${videoId}`, detailed: true, regenerate });
   }
-
-  // İstek zaman aşımına uğrasa da sunucu üretimi sürdürür ve özeti saklar
-  const timedOut = error instanceof ApiError && error.kind === "timeout";
 
   return (
     <div className={styles.create}>
@@ -198,17 +189,11 @@ function CreateSummary({ videoId, label, regenerate = false, onReady }: CreatePr
         </div>
       )}
       <p role="status">
-        {busy &&
+        {phase === "queued" && QUEUED_TEXT}
+        {phase === "running" &&
           `Özet, altyazının tamamından tek seferde yazılıyor. Birkaç dakika sürebilir.${regenerate ? " Bitene kadar eski özet burada kalır." : ""}`}
       </p>
-      {timedOut ? (
-        <ErrorBox
-          title="Sunucu zamanında yanıt vermedi."
-          detail="Üretim sunucuda sürüyor olabilir. Yeniden çıkarmadan önce biraz bekleyip sayfayı yenileyin."
-        />
-      ) : (
-        error !== null && <ErrorBox {...describeError(error)} />
-      )}
+      {error !== null && !busy && <ErrorBox {...describeError(error)} />}
     </div>
   );
 }

@@ -35,6 +35,13 @@
   font-weight: 700;
 }
 
+.trial {
+  margin-left: 10px;
+  color: var(--mark);
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .menu {
   display: flex;
   gap: 4px 24px;

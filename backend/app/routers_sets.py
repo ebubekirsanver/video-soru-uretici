@@ -2,7 +2,7 @@
 
 /api/questions'tan ayrıdır: o uç nokta hiçbir şey saklamaz ve ana deney betiği onu kullanır. Buradaki
 uç nokta aynı üretim işlevini (get_questions) çağırır, sonucu uygulama veritabanına yazar.
-Giriş sistemi yoktur; uygulama yalnızca yerel bilgisayarda çalışır.
+Giriş sistemi yoktur; uygulama yerel bilgisayarda çalışır (geçici paylaşım: app/share.py).
 """
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -14,6 +14,7 @@ from app.services import store
 from app.services.embeddings import get_embedder_provider
 from app.services.llm import LLMClient, get_llm
 from app.services.retrieval import get_index_provider
+from app.share import refuse_when_shared
 
 router = APIRouter(prefix="/api/sets", tags=["öğretmen onayı"])
 
@@ -21,7 +22,7 @@ SET_NOT_FOUND = "Soru seti bulunamadı."
 
 
 # response_model_exclude_unset: /api/questions gibi, destek kontrolü kapalıyken "support" alanları yanıtta yer almaz
-@router.post("", response_model=SetResponse, response_model_exclude_unset=True)
+@router.post("", response_model=SetResponse, response_model_exclude_unset=True, dependencies=[Depends(refuse_when_shared)])
 def create_set(
     body: SetRequest,
     llm: LLMClient = Depends(get_llm),

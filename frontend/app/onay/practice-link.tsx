@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import ErrorBox from "@/components/error-box";
 import ui from "@/components/ui.module.css";
 import { createPractice, describeError } from "@/lib/api";
+import { SHARE_MODE } from "@/lib/config";
 import styles from "./onay.module.css";
 
 interface Props {
@@ -62,7 +63,7 @@ export default function PracticeLink({ setId, initialToken, approved, pending }:
             {copy === "done" && "Adres kopyalandı."}
             {copy === "failed" && "Adres kopyalanamadı. Kutudaki adresi seçip kendiniz kopyalayın."}
           </p>
-          <p>Bu adres şimdilik yalnızca bu bilgisayarda açılır.</p>
+          <p>{SHARE_MODE ? "Bu adres deneme açık kaldığı sürece çalışır." : "Bu adres şimdilik yalnızca bu bilgisayarda açılır."}</p>
         </>
       ) : (
         <button type="button" className={ui.smallButton} disabled={busy} onClick={create}>

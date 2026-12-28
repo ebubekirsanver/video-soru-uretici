@@ -7,6 +7,7 @@ import { useLoad } from "@/components/use-load";
 import VideoBox from "@/components/video-box";
 import { useYouTubePlayer } from "@/components/youtube-player";
 import { ApiError, getPractice, type PracticeResponse } from "@/lib/api";
+import { SHARE_MODE } from "@/lib/config";
 import { formatTimestamp } from "@/lib/format";
 import { isRight, nextQuestion, optionTag, reviewList, score, steps, type Answers } from "@/lib/practice";
 import { videoTitle } from "@/lib/videos";
@@ -25,7 +26,10 @@ export default function PracticeScreen({ token }: { token: string }) {
   return (
     <>
       <div className={ui.topBar}>
-        <p className={styles.brand}>{APP_NAME}</p>
+        <p className={styles.brand}>
+          {APP_NAME}
+          {SHARE_MODE && <span className={ui.trial}>Deneme sürümü</span>}
+        </p>
       </div>
       <main className={ui.plainMain}>
         <h1 className={ui.pageTitle}>Alıştırma</h1>
@@ -103,7 +107,10 @@ function Practice({ data: { questions, video_id, title } }: { data: PracticeResp
   return (
     <div className={styles.page}>
       <header className={styles.header}>
-        <p className={styles.brand}>{APP_NAME}</p>
+        <p className={styles.brand}>
+          {APP_NAME}
+          {SHARE_MODE && <span className={ui.trial}>Deneme sürümü</span>}
+        </p>
         <div className={styles.phoneProgress}>
           <p>
             <strong>{videoTitle({ title, video_id })}</strong>
