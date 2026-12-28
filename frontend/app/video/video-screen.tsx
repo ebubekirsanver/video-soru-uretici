@@ -1,17 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import AppHeader from "@/components/app-header";
 import ErrorBox from "@/components/error-box";
-import SetItems from "@/components/set-items";
 import ui from "@/components/ui.module.css";
 import { useLoad } from "@/components/use-load";
 import VideoBox from "@/components/video-box";
 import { useYouTubePlayer } from "@/components/youtube-player";
-import { createVideo, describeError, getVideo, type VideoResponse } from "@/lib/api";
+import { ApiError, createDetailedSummary, describeError, getVideo, type VideoResponse } from "@/lib/api";
 import { formatTimestamp } from "@/lib/format";
 import { videoTitle } from "@/lib/videos";
+import DetailedSummary from "./detailed-summary";
 import GenerateForm from "./generate-form";
 import styles from "./video.module.css";
 
@@ -44,9 +44,21 @@ export default function VideoScreen({ videoId }: { videoId: string }) {
 
 function Video({ initial }: { initial: VideoResponse }) {
   const [video, setVideo] = useState(initial);
-  // Basılan konunun anı; oynatıcı açılamazsa YouTube bağlantısı bu anı kullanır
+  // Basılan zaman; oynatıcı açılamazsa YouTube bağlantısı bu anı kullanır
   const [seconds, setSeconds] = useState<number | null>(null);
   const player = useYouTubePlayer(video.video_id);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  function play(at: number) {
+    setSeconds(at);
+    player.playFrom(at);
+  }
+
+  function showNew(next: VideoResponse) {
+    setVideo(next);
+    headingRef.current?.focus(); // basılan düğme ekrandan kalkıyor; odak sayfanın başına geçer
+  }
+
   // Model özeti 1-2 paragraf yazar; boş satırlardan bölünür
   const paragraphs = (video.summary ?? "").split(/\n\s*\n/).filter((p) => p.trim());
 
@@ -61,11 +73,21 @@ function Video({ initial }: { initial: VideoResponse }) {
       <main className={styles.main}>
         <div>
           {video.duration_seconds !== null && <p className={styles.duration}>{formatTimestamp(video.duration_seconds)}</p>}
-          <h1>{videoTitle(video)}</h1>
+          <h1 ref={headingRef} tabIndex={-1}>
+            {videoTitle(video)}
+          </h1>
         </div>
 
-        {video.summary === null ? (
-          <MissingSummary videoId={video.video_id} onReady={setVideo} />
+        {video.detailed_summary ? (
+          <>
+            <DetailedSummary data={video.detailed_summary} onPlay={play} />
+            <CreateSummary videoId={video.video_id} label="Özeti yeniden çıkar" regenerate onReady={showNew} />
+          </>
+        ) : video.summary === null ? (
+          <div className={styles.create}>
+            <p>Bu videonun özeti henüz çıkarılmadı.</p>
+            <CreateSummary videoId={video.video_id} label="Özet çıkar" onReady={showNew} />
+          </div>
         ) : (
           <>
             <div className={styles.summary}>
@@ -73,6 +95,7 @@ function Video({ initial }: { initial: VideoResponse }) {
                 <p key={i}>{p}</p>
               ))}
             </div>
+            <CreateSummary videoId={video.video_id} label="Ayrıntılı özet çıkar" onReady={showNew} />
             <div>
               <h2>Konular</h2>
               {video.topics.length === 0 ? (
@@ -85,11 +108,9 @@ function Video({ initial }: { initial: VideoResponse }) {
                       <li key={i}>
                         <button
                           type="button"
+                          className={styles.time}
                           aria-label={`Videoyu ${time} anından oynat: ${topic.title}`}
-                          onClick={() => {
-                            setSeconds(topic.start_seconds);
-                            player.playFrom(topic.start_seconds);
-                          }}
+                          onClick={() => play(topic.start_seconds)}
                         >
                           {time}
                         </button>
@@ -106,42 +127,88 @@ function Video({ initial }: { initial: VideoResponse }) {
             </div>
           </>
         )}
-
-        {video.sets.length > 0 && (
-          <div>
-            <h2>Önceki soru setleri</h2>
-            <SetItems sets={video.sets} showTitle={false} />
-          </div>
-        )}
       </main>
     </div>
   );
 }
 
-/** Video kaydından önce soru üretilmiş videolarda özet yoktur; istenirse burada çıkarılır. */
-function MissingSummary({ videoId, onReady }: { videoId: string; onReady: (video: VideoResponse) => void }) {
+interface CreateProps {
+  videoId: string;
+  label: string;
+  regenerate?: boolean; // kayıtlı ayrıntılı özetin yerine yenisi; önce onay istenir
+  onReady: (video: VideoResponse) => void;
+}
+
+/** Ayrıntılı özeti istenince üretir. Üretim sürerken ve başarısız olursa sayfadaki eski özet yerinde kalır. */
+function CreateSummary({ videoId, label, regenerate = false, onReady }: CreateProps) {
+  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
   async function create() {
+    if (busy) return;
+    setConfirming(false);
     setBusy(true);
     setError(null);
     try {
-      onReady(await createVideo(`https://www.youtube.com/watch?v=${videoId}`));
+      onReady(await createDetailedSummary(videoId, regenerate));
     } catch (err) {
       setError(err);
-      setBusy(false);
     }
+    setBusy(false);
   }
 
+  // İstek zaman aşımına uğrasa da sunucu üretimi sürdürür ve özeti saklar
+  const timedOut = error instanceof ApiError && error.kind === "timeout";
+
   return (
-    <div className={styles.missing}>
-      <p>Bu videonun özeti henüz çıkarılmadı.</p>
-      <button type="button" className={ui.smallButton} disabled={busy} onClick={create}>
-        {busy ? "Özetleniyor..." : "Özet çıkar"}
-      </button>
-      <p role="status">{busy && "Altyazı okunuyor ve özet yazılıyor. Uzun videolarda birkaç dakika sürebilir."}</p>
-      {error !== null && <ErrorBox {...describeError(error)} />}
+    <div className={styles.create}>
+      <div className={styles.createRow}>
+        <button
+          ref={buttonRef}
+          type="button"
+          className={ui.smallButton}
+          disabled={busy}
+          aria-expanded={regenerate ? confirming : undefined}
+          onClick={() => (regenerate ? setConfirming(!confirming) : create())}
+        >
+          {busy ? "Özet yazılıyor..." : label}
+        </button>
+        {!regenerate && <span>Birkaç ücretli model çağrısı yapar.</span>}
+      </div>
+      {confirming && (
+        <div role="group" aria-labelledby="confirm-text" className={styles.confirm}>
+          <p id="confirm-text">Yeni özet eskisinin yerine geçer ve ücretli model çağrısı yapar.</p>
+          <div className={styles.confirmButtons}>
+            <button type="button" className={ui.smallButton} onClick={create}>
+              Yeniden çıkar
+            </button>
+            <button
+              type="button"
+              className={ui.smallButton}
+              onClick={() => {
+                setConfirming(false);
+                buttonRef.current?.focus(); // basılan düğme kayboluyor
+              }}
+            >
+              Vazgeç
+            </button>
+          </div>
+        </div>
+      )}
+      <p role="status">
+        {busy &&
+          `Altyazıdan bilgiler çıkarılıyor, bölümler yazılıyor ve altyazıyla karşılaştırılıyor. Birkaç dakika, uzun videolarda daha çok sürebilir.${regenerate ? " Bitene kadar eski özet burada kalır." : ""}`}
+      </p>
+      {timedOut ? (
+        <ErrorBox
+          title="Sunucu zamanında yanıt vermedi."
+          detail="Üretim sunucuda sürüyor olabilir. Yeniden çıkarmadan önce biraz bekleyip sayfayı yenileyin."
+        />
+      ) : (
+        error !== null && <ErrorBox {...describeError(error)} />
+      )}
     </div>
   );
 }

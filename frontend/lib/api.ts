@@ -103,13 +103,33 @@ export interface VideoSummary {
   last_set: SetSummary | null;
 }
 
+/** Ayrıntılı özetin bir bölümü. failed ise (yalnızca eski sürümlerde) yalnızca başlık ve zaman vardır. */
+export interface SummarySection {
+  title: string;
+  start_seconds: number;
+  start_verified: boolean; // false: başlangıç yaklaşık
+  failed: boolean;
+  description: string; // boşsa yerine facts gösterilir
+  facts: string[];
+  key_points: string[];
+  quote: string | null; // altyazıda bulunamadıysa null
+  quote_start_seconds: number | null;
+}
+
+export interface DetailedSummary {
+  overview: string;
+  sections: SummarySection[];
+  terms: { term: string; definition: string }[];
+  gaps: { start_seconds: number; end_seconds: number }[]; // bilgi çıkarılamayan aralıklar
+}
+
 export interface VideoResponse {
   video_id: string;
   title: string | null;
   duration_seconds: number | null;
-  summary: string | null; // henüz çıkarılmadıysa null
-  topics: SummaryTopic[];
-  sets: SetSummary[]; // yeniden eskiye
+  summary: string | null; // eski biçimli özet; yoksa null
+  topics: SummaryTopic[]; // eski biçimli özetin konuları
+  detailed_summary: DetailedSummary | null; // henüz çıkarılmadıysa null
 }
 
 // --- Öğrenci alıştırması (backend/app/routers_practice.py) ---
@@ -160,8 +180,10 @@ export class ApiError extends Error {
   }
 }
 
-// Özet ve soru üretimi, uzun videolarda LLM yüzünden onlarca saniye sürebilir
 const DEFAULT_TIMEOUT_MS = 180_000;
+// Ayrıntılı özet: 3 dakikalık parça başına bir, düzenleme için bir, bölüm başına iki model çağrısı
+// (aynı anda en çok 4). Süre videonun uzunluğuyla artar
+const SUMMARY_TIMEOUT_MS = 600_000;
 // Konu + Bloom soru üretimi: konu çıkarma, konu başına bir model çağrısı ve ilk istekte
 // BGE-M3 gömme modelinin yüklenmesi (yaklaşık 1 dakika) nedeniyle daha uzun sürer
 const TOPIC_QUESTIONS_TIMEOUT_MS = 300_000;
@@ -247,7 +269,13 @@ function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
 
 /** Videonun özetini getirir; kayıtlı değilse sunucu özeti çıkarır (ücretli model çağrısı) ve saklar. */
 export function createVideo(url: string, signal?: AbortSignal): Promise<VideoResponse> {
-  return postJson<VideoResponse>("/api/videos", { url }, { signal });
+  return postJson<VideoResponse>("/api/videos", { url }, { signal, timeoutMs: SUMMARY_TIMEOUT_MS });
+}
+
+/** Kayıtlı videonun ayrıntılı özetini çıkarır (ücretli model çağrıları).
+ *  Kayıtlı özet varsa o döner; `regenerate` ise yeniden üretilir ve başarılı olursa eskisinin yerine geçer. */
+export function createDetailedSummary(videoId: string, regenerate = false): Promise<VideoResponse> {
+  return postJson<VideoResponse>(`/api/videos/${encodeURIComponent(videoId)}/summary`, { regenerate }, { timeoutMs: SUMMARY_TIMEOUT_MS });
 }
 
 /** Kayıtlı videolar, en son işlem yapılan üstte. */

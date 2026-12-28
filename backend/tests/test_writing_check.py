@@ -288,7 +288,7 @@ def test_flags_only_in_record_not_in_response(setup):
 
     (path,) = setup.glob("*.json")
     record = runs.load_run(path)
-    assert record["record_version"] == 10  # token sınırı eklendiği için sürüm 10
+    assert record["record_version"] == 13  # ayrıntılı özet kaydı (summary-v4) için sürüm 13
     assert record["response"] == body  # yanıt kayıtta değiştirilmeden durur
     wc = record["writing_check"]
     assert wc["rules_version"] == RULES_VERSION == "writing-rules-v1"

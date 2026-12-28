@@ -436,7 +436,7 @@ def test_record_v6_rag_fields(setup):
     assert body["context_mode"] == "rag" and body["prompt_version"] == "questions-v3"  # Aşama 8: v2 yerine v3
 
     record = last_record(setup.runs_dir)
-    assert record["record_version"] == 10  # token sınırı eklendiği için sürüm 10
+    assert record["record_version"] == 13  # ayrıntılı özet kaydı (summary-v4) için sürüm 13
     assert record["response"] == body
     assert record["request"]["context_mode"] == "rag" and record["request"]["k"] == 2
     tg = record["topic_generation"]

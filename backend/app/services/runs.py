@@ -22,7 +22,7 @@ from app.config import get_settings
 
 logger = logging.getLogger(__name__)
 
-RunKind = Literal["summary", "questions", "topics"]
+RunKind = Literal["summary", "questions", "topics", "detailed-summary"]
 
 # Kayıt biçimi sürümü. 1: saved_at, endpoint, request, response.
 # 2: + record_version ve sorularda quote_audit (modelin ham alıntısı, kırpılan kelimeler).
@@ -68,7 +68,21 @@ RunKind = Literal["summary", "questions", "topics"]
 # 10 (çıktı token sınırı): + topic_generation.max_tokens ve
 #    topic_generation.per_topic[].truncated (yanıt sınırda kesildiyse true; konunun
 #    sonucu "invalid"). backend/runs'ta sürüm 9 kayıtları bulunduğu için sürüm arttı.
-RECORD_VERSION = 10
+# 11 (ayrıntılı özet, summary-v2): + /api/videos ve /api/videos/{video_id}/summary üretimleri (dosya adı
+#    -detailed-summary) ve detailed_summary alanı (istem sürümü, çıktı sınırları, taslak, bölüm sayısı,
+#    başarısız bölümler, alıntılar, atılan terimler). llm_calls[].purpose "summary_outline" / "summary_section"
+#    olabilir. Öteki kayıtlar değişmedi. backend/runs'ta sürüm 10 kayıtları bulunduğu için sürüm arttı.
+# 12 (summary-v3): + detailed_summary içinde content_end, skipped_blocks, no_content_sections, facts,
+#    announcing_phrases, regenerate; quotes[].candidates ve quotes[].ends_with_question. backend/runs'ta
+#    sürüm 11 kaydı bulunduğu için sürüm arttı.
+# 13 (summary-v4): detailed_summary içeriği yenilendi: windows, facts (numara, pencere, alıntı, bulundu mu, zaman),
+#    sections, invalid_numbers, unplaced_facts, merged_facts, removed_sentences (karar ve gerekçe), unchecked_sections,
+#    fact_list_sections, repeated_points, quotes[].rejected, transcript_punctuated. v3'ün outline, content_end,
+#    skipped_blocks ve no_content_sections alanları yazılmaz. llm_calls[].purpose "summary_extract" /
+#    "summary_organize" / "summary_write" / "summary_check" olabilir; llm_calls[].item pencere ya da bölüm numarasıdır.
+#    Çağrılar koşut olduğu için metrics.stages'teki summary_*_ms alanları toplam çağrı süresi değil, duvar saatidir;
+#    summary_write_ms denetimi de içerir.
+RECORD_VERSION = 13
 
 
 def _now() -> datetime:
@@ -98,6 +112,8 @@ def save_run(
     topic_generation: dict | None = None,
     topic_extraction: dict | None = None,
     similarity_check: dict | None = None,
+    detailed_summary: dict | None = None,
+    endpoint: str | None = None,
 ) -> Path | None:
     """Kaydı `YYYYMMDD-HHMMSS-<video_id>-<kind>.json` adıyla yazar; yazılan dosyanın yolunu döndürür.
 
@@ -105,6 +121,7 @@ def save_run(
     yanıtında yer almaz; `response` alanı API yanıtıyla birebir aynı kalır
     (yanıtta açıkça verilmemiş alanlar kayda da yazılmaz). `error` verilirse
     kayıt hata kaydıdır: dosya adı `-error` ile biter, `response` null olur.
+    `endpoint` verilmezse `/api/<kind>` yazılır.
     Video kimliği bilinmiyorsa (geçersiz bağlantı) dosya adında `unknown` yazar.
     SAVE_RUNS kapalıysa ya da yazma başarısız olursa None döner.
     """
@@ -120,7 +137,7 @@ def save_run(
         record = {
             "record_version": RECORD_VERSION,
             "saved_at": now.isoformat(timespec="seconds"),
-            "endpoint": f"/api/{kind}",
+            "endpoint": endpoint or f"/api/{kind}",
             "outcome": "error" if error is not None else "ok",
             "request": request_data,
             # exclude_unset: uç noktadaki response_model_exclude_unset ile aynı çıktı
@@ -142,6 +159,8 @@ def save_run(
             record["topic_extraction"] = topic_extraction
         if similarity_check is not None:
             record["similarity_check"] = similarity_check
+        if detailed_summary is not None:
+            record["detailed_summary"] = detailed_summary
         text = json.dumps(record, ensure_ascii=False, indent=2)
 
         runs_dir = Path(settings.runs_dir)
@@ -186,4 +205,5 @@ def load_run(path: Path) -> dict:
     record.setdefault("topic_generation", None)
     record.setdefault("topic_extraction", None)
     record.setdefault("similarity_check", None)
+    record.setdefault("detailed_summary", None)
     return record

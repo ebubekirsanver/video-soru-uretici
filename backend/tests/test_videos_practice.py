@@ -21,6 +21,12 @@ from app.services.transcript_cache import write_cached
 VID, OTHER = "dQw4w9WgXcQ", "abcdefghijk"
 URL = f"https://www.youtube.com/watch?v={VID}"
 SUMMARY = {"summary": "Işığın İzmir'deki öyküsü.", "topics": [{"title": "Kırılma", "start_seconds": 0}]}
+# Ayrıntılı özetin dört çağrısı tek sözlükte: her adım kendi alanlarını okur (ayrıntılı testler: test_detailed_summary.py)
+DETAILED = {"facts": [{"fact": "Işık ortam değiştirince kırılır.", "quote": "ışık ortam değiştirince kırılır"}],
+            "overview": "Işığın İzmir'deki öyküsü.", "sections": [{"title": "Kırılma", "facts": [1]}],
+            "description": "Işık kırılır.", "key_points": [], "terms": [],
+            "results": [{"sentence": 1, "reason": "aynısı", "verdict": "destekleniyor"}]}
+SUMMARY_CALLS = 4  # tek pencere, düzenleme, tek bölümün yazımı ve denetimi
 
 client = TestClient(app)
 
@@ -42,7 +48,7 @@ class FakeLLM:
 def llm(monkeypatch):
     transcript = Transcript(VID, "tr", True, [Segment("ışık ortam değiştirince kırılır", 0.0, 12.5)])
     monkeypatch.setattr("app.routers.fetch_transcript", lambda video_id, languages: transcript)
-    fake = FakeLLM(SUMMARY)
+    fake = FakeLLM(DETAILED)
     fake.transcript = transcript
     app.dependency_overrides[get_llm] = lambda: fake
     yield fake
@@ -149,7 +155,7 @@ def v1_database():
 
 def test_version_1_database_is_migrated_without_loss(v1_database):
     data = client.get("/api/sets/set-a").json()
-    assert rows("PRAGMA user_version") == [(2,)] and [rows(sql) for sql in V1_DATA] == v1_database
+    assert rows("PRAGMA user_version") == [(3,)] and [rows(sql) for sql in V1_DATA] == v1_database
     assert [(q["question"], q["status"], q["note"]) for q in data["questions"]] == [
         ("Işık?", "approved", "iyi"), ("Gölge?", "rejected", "ığüş")]
     assert data["practice_token"] is None and data["title"] is None
@@ -184,10 +190,10 @@ def test_summary_is_created_once(llm, oembed):
     first = client.post("/api/videos", json={"url": URL})
     assert first.status_code == 200, first.text
     data = first.json()
-    assert (data["video_id"], data["title"], data["summary"], data["summary_model"]) == (VID, "Işık ve gölge", SUMMARY["summary"], "fake-model")
-    assert data["topics"] == [{"title": "Kırılma", "start_seconds": 0.0, "start_verified": True}] and data["sets"] == []
+    assert (data["video_id"], data["title"], data["detailed_summary"]["overview"]) == (VID, "Işık ve gölge", DETAILED["overview"])
+    assert data["summary"] is None and data["topics"] == [] and data["sets"] == []
     assert client.post("/api/videos", json={"url": f"https://youtu.be/{VID}?t=9"}).json() == data
-    assert llm.calls == 1 and len(oembed.calls) == 1
+    assert llm.calls == SUMMARY_CALLS and len(oembed.calls) == 1
     url, params, timeout = oembed.calls[0]
     assert url == "https://www.youtube.com/oembed" and params["url"] == URL and timeout <= 5
     assert client.get(f"/api/videos/{VID}").json() == data
@@ -205,9 +211,9 @@ def test_duration_from_cached_transcript(llm, monkeypatch, tmp_path):
 def test_video_with_set_but_no_summary_gets_summary(llm):
     data = make_set()
     before = client.get(f"/api/videos/{VID}").json()
-    assert before["summary"] is None and before["topics"] == [] and before["duration_seconds"] == 100.0
+    assert before["detailed_summary"] is None and before["summary"] is None and before["duration_seconds"] == 100.0
     after = client.post("/api/videos", json={"url": URL}).json()
-    assert llm.calls == 1 and after["summary"] == SUMMARY["summary"] and after["duration_seconds"] == 100.0
+    assert llm.calls == SUMMARY_CALLS and after["detailed_summary"]["overview"] == DETAILED["overview"] and after["duration_seconds"] == 100.0
     assert [s["set_id"] for s in after["sets"]] == [data["set_id"]]
 
 
@@ -219,10 +225,10 @@ def test_video_with_set_but_no_summary_gets_summary(llm):
 def test_title_failure_does_not_break_request_and_is_retried(llm, oembed, failure):
     oembed.result = failure
     response = client.post("/api/videos", json={"url": URL})
-    assert response.status_code == 200 and response.json()["title"] is None and response.json()["summary"]
+    assert response.status_code == 200 and response.json()["title"] is None and response.json()["detailed_summary"]
     oembed.result = {"title": "Sonradan gelen"}
     assert client.post("/api/videos", json={"url": URL}).json()["title"] == "Sonradan gelen"
-    assert llm.calls == 1 and len(oembed.calls) == 2
+    assert llm.calls == SUMMARY_CALLS and len(oembed.calls) == 2
 
 
 def test_failed_summary_is_not_stored(llm, oembed):
@@ -271,6 +277,7 @@ def test_list_has_last_set_and_newest_activity_first(monkeypatch):
 
 
 def test_summary_and_questions_endpoints_store_nothing(llm):
+    llm.reply = SUMMARY
     assert client.post("/api/summary", json={"url": URL}).status_code == 200
     llm.reply = {"questions": []}
     assert client.post("/api/questions", json={"url": URL, "context_mode": "full", "topics": ["Işık"], "bloom_levels": ["Anlama"]}).status_code == 200

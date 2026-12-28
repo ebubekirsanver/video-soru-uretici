@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Iterator
 
 from app.config import get_settings
-from app.schemas import QuestionsResponse, SummaryResponse
+from app.schemas import DetailedSummary, QuestionsResponse
 
 # Sürüm 1: setler, sorular, kararlar
 _V1 = (
@@ -84,7 +84,14 @@ _V2 = (
     "CREATE UNIQUE INDEX question_sets_practice ON question_sets (practice_token)",
 )
 
-_MIGRATIONS = (_V1, _V2)  # sıra: sürüm 0 -> 1, 1 -> 2
+# Sürüm 3: ayrıntılı özet (JSON) ve istem sürümü. Eski biçimli özet (summary, topics) olduğu gibi kalır
+_V3 = (
+    "ALTER TABLE videos ADD COLUMN detailed_summary TEXT",
+    "ALTER TABLE videos ADD COLUMN detailed_summary_version TEXT",
+    "ALTER TABLE videos ADD COLUMN detailed_summary_at TEXT",
+)
+
+_MIGRATIONS = (_V1, _V2, _V3)  # sıra: sürüm 0 -> 1, 1 -> 2, 2 -> 3
 SCHEMA_VERSION = len(_MIGRATIONS)  # PRAGMA user_version
 
 # Sorunun son kararı (varsa)
@@ -256,12 +263,12 @@ def add_decision(set_id: str, question_id: str, decision: str, reasons: list[str
 # --- Videolar ---------------------------------------------------------------------------
 
 
-def save_summary(summary: SummaryResponse, duration_seconds: float | None) -> None:
-    topics = json.dumps([t.model_dump() for t in summary.topics], ensure_ascii=False)
+def save_detailed_summary(video_id: str, summary: DetailedSummary, version: str, duration_seconds: float | None) -> None:
+    """Ayrıntılı özeti yazar; varsa eski biçimli özete dokunmaz."""
     with _transaction() as conn:
-        _ensure_video(conn, summary.video_id, duration_seconds)
-        conn.execute("UPDATE videos SET summary = ?, topics = ?, summary_model = ?, summary_at = ? WHERE video_id = ?",
-                     (summary.summary, topics, summary.model, _now(), summary.video_id))
+        _ensure_video(conn, video_id, duration_seconds)
+        conn.execute("UPDATE videos SET detailed_summary = ?, detailed_summary_version = ?, detailed_summary_at = ? "
+                     "WHERE video_id = ?", (summary.model_dump_json(), version, _now(), video_id))
 
 
 def save_title(video_id: str, title: str) -> None:
@@ -270,14 +277,16 @@ def save_title(video_id: str, title: str) -> None:
 
 
 def get_video(video_id: str) -> dict | None:
-    """Kayıtlı video, özeti (yoksa null) ve setleri; yoksa None. Biçim: schemas.VideoResponse."""
+    """Kayıtlı video, özetleri (yoksa null) ve setleri; yoksa None. Biçim: schemas.VideoResponse."""
     with _connect() as conn:
         row = conn.execute("SELECT * FROM videos WHERE video_id = ?", (video_id,)).fetchone()
         if row is None:
             return None
         sets = _set_rows(conn, video_id)
-    data = {name: row[name] for name in ("video_id", "title", "duration_seconds", "summary", "summary_model", "created_at")}
-    return {**data, "topics": json.loads(row["topics"] or "[]"), "sets": sets}
+    data = {name: row[name] for name in ("video_id", "title", "duration_seconds", "summary", "summary_model",
+                                         "detailed_summary_version", "created_at")}
+    detailed = json.loads(row["detailed_summary"]) if row["detailed_summary"] else None
+    return {**data, "topics": json.loads(row["topics"] or "[]"), "detailed_summary": detailed, "sets": sets}
 
 
 def list_videos() -> list[dict]:
@@ -287,13 +296,13 @@ def list_videos() -> list[dict]:
         for row in _set_rows(conn):  # yeniden eskiye: her videonun ilk satırı en son setidir
             latest.setdefault(row["video_id"], row)
         videos = conn.execute(
-            "SELECT v.*, MAX(v.created_at, COALESCE(v.summary_at, ''), "
+            "SELECT v.*, MAX(v.created_at, COALESCE(v.summary_at, ''), COALESCE(v.detailed_summary_at, ''), "
             "COALESCE((SELECT MAX(created_at) FROM question_sets WHERE video_id = v.video_id), ''), "
             "COALESCE((SELECT MAX(d.created_at) FROM decisions d JOIN questions q ON q.id = d.question_id "
             "JOIN question_sets s ON s.id = q.set_id WHERE s.video_id = v.video_id), '')) AS last_activity "
             "FROM videos v ORDER BY last_activity DESC, v.rowid DESC").fetchall()
     return [{"video_id": v["video_id"], "title": v["title"], "duration_seconds": v["duration_seconds"],
-             "has_summary": v["summary"] is not None, "last_set": latest.get(v["video_id"])} for v in videos]
+             "has_summary": v["summary"] is not None or v["detailed_summary"] is not None, "last_set": latest.get(v["video_id"])} for v in videos]
 
 
 # --- Öğrenci alıştırması ----------------------------------------------------------------

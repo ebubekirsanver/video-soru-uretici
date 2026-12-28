@@ -136,7 +136,7 @@ def test_v4_used_and_recorded(setup, mode):
     assert r.status_code == 200 and r.json()["prompt_version"] == "questions-v4"
     assert llm.calls[0][0] == load_prompt("questions_v4_system.txt")
     record = last_record(setup.runs_dir)
-    assert record["record_version"] == 10
+    assert record["record_version"] == 13
     assert record["request"]["prompt_version"] == "questions-v4"
     assert record["response"]["prompt_version"] == "questions-v4"
     assert record["topic_generation"]["prompt_version"] == "questions-v4"
@@ -247,7 +247,7 @@ def test_truncated_topic_is_invalid_and_others_continue(setup, version):
     assert second["outcome"] == "ok" and second["truncated"] is False
     assert tg["outcome_counts"]["invalid"] == 1 and tg["max_tokens"] == 1000
     assert llm.limits == [1000, 1000]
-    assert record["record_version"] == 10
+    assert record["record_version"] == 13
 
 
 def test_limit_comes_from_settings(setup, monkeypatch):

@@ -73,7 +73,7 @@ export default function SummaryForm() {
         </p>
       )}
       <p role="status" className={styles.formNote} hidden={!busy}>
-        {busy && "Altyazı okunuyor ve özet yazılıyor. Uzun videolarda birkaç dakika sürebilir."}
+        {busy && "Altyazıdan bilgiler çıkarılıyor, bölümler yazılıyor ve altyazıyla karşılaştırılıyor. Birkaç dakika, uzun videolarda daha çok sürebilir."}
       </p>
       {error !== null && (
         <div className={styles.formError}>

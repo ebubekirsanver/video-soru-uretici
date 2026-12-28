@@ -295,6 +295,51 @@ class VideoRequest(BaseModel):
     url: str = Field(description="YouTube video bağlantısı")
 
 
+class SummarySection(BaseModel):
+    """Ayrıntılı özetin bir bölümü. Eski sürümlerin kayıtları da okunduğu için sonradan eklenen alanların varsayılanı vardır.
+
+    `failed` yalnızca summary-v2 / v3'te: özeti çıkarılamadı, yalnızca başlık ve zaman var.
+    """
+
+    title: str
+    start_seconds: float = Field(description="Bölümdeki en erken bulunan alıntının zamanı; v2 / v3'te transkript bloğunun etiketi (saniye)")
+    start_verified: bool = Field(description="false: başlangıç yaklaşık")
+    failed: bool = False
+    description: str = Field(default="", description="Boşsa yerine `facts` gösterilir")
+    facts: list[str] = Field(default=[], description="Açıklama yazılamadıysa ya da denetimden az cümle kaldıysa bölümün bilgileri")
+    key_points: list[str] = []
+    checked: bool | None = Field(default=None, description="Cümleler altyazıyla karşılaştırıldı mı (model değerlendirmesi); v2 / v3'te null")
+    quote: str | None = Field(default=None, description="Transkriptteki alıntı; bulunamadıysa null")
+    quote_start_seconds: float | None = None
+    quote_verified: bool = False
+    quote_boundary: Literal["sentence", "unknown"] | None = Field(
+        default=None, description="unknown: altyazıda noktalama yok, alıntının tam cümle olduğu kodla denetlenemedi")
+
+
+class SummaryGap(BaseModel):
+    """Bilgi çıkarma çağrısı başarısız olduğu için özette olmayan zaman aralığı."""
+
+    start_seconds: float
+    end_seconds: float
+
+
+class SummaryTerm(BaseModel):
+    term: str = Field(description="Transkriptte geçtiği kodla denetlenir")
+    definition: str = Field(description="Modelin yazdığı tanım; doğruluğu denetlenmez")
+
+
+class DetailedSummary(BaseModel):
+    model: str
+    overview: str
+    sections: list[SummarySection]
+    terms: list[SummaryTerm]
+    gaps: list[SummaryGap] = []
+
+
+class DetailedSummaryRequest(BaseModel):
+    regenerate: bool = Field(default=False, description="true: kayıtlı ayrıntılı özet olsa da yeniden üretir (ücretli)")
+
+
 class VideoSummary(BaseModel):
     video_id: str
     title: str | None = Field(description="YouTube'daki başlık; alınamadıysa null")
@@ -307,9 +352,11 @@ class VideoResponse(BaseModel):
     video_id: str
     title: str | None
     duration_seconds: float | None
-    summary: str | None = Field(description="Kayıtlı özet; henüz çıkarılmadıysa null")
+    summary: str | None = Field(description="Eski biçimli kayıtlı özet; yoksa null")
     summary_model: str | None
-    topics: list[SummaryTopic]
+    topics: list[SummaryTopic] = Field(description="Eski biçimli özetin konuları")
+    detailed_summary: DetailedSummary | None = Field(description="Ayrıntılı özet; henüz çıkarılmadıysa null")
+    detailed_summary_version: str | None = Field(description="Ayrıntılı özetin istem sürümü (ör. summary-v4)")
     created_at: str
     sets: list[SetSummary] = Field(description="Videonun soru setleri, yeniden eskiye")
 

@@ -1519,3 +1519,90 @@ RAG koşulunun (AS1) altyapısı kuruldu. API, istemler, soru üretimi ve fronte
   - Görünmez Chrome'da videonun ortasındaki anlar (2:00 ve sonrası) YouTube'un 5 numaralı oynatma hatasını verdi; bu yüzden deneme videonun ilk 50 saniyesindeki zamanlarla yapıldı. Kullanıcının Chrome'unda videonun ortasındaki anlar da oynadı (2:14, 9:19, 16:33, 18:14).
   - Hiç oynatılmamış ya da henüz yüklenmekte olan videoda soru değişince kapak resmi görünür; YouTube'un oynatıcısı bu durumda oynatmadan kare gösteremiyor.
   - Düzeltmeler gerçek telefonda ve ekran okuyucuyla denenmedi.
+
+## 2026-12-28: Ayrıntılı özet (Görev 43)
+- **Neden:** Özet sayfası kısaydı (1-2 paragraf ve konu başlıkları). Öğrencinin bu sayfadan ders çalışabilmesi istendi. Özet yardımcı bir özelliktir, araştırma sorularının parçası değildir.
+- **Ne yapıldı (üretim, istem `summary-v2`):**
+  - Önce taslak: transkriptin tamamından "Kısaca" metni ve 4-8 bölüm (tek çağrı). Sonra bölüm başına bir çağrı; modele yalnızca o bölümün transkript blokları gider. Yanıt: açıklama, "Akılda kalsın" maddeleri, alıntı ve varsa terimler.
+  - Kodla denetlenenler: bölüm başlangıcı blok etiketi değilse en yakın etikete çekilir ve işaretlenir; aynı etikete düşen bölümler birleşir; alıntı bölümün transkriptinde aranır, bulunmazsa gösterilmez; terim transkriptte (Türkçe ekler hesaba katılarak) geçmiyorsa ya da tekrar ediyorsa atılır.
+  - Bir bölüm başarısız olursa başlık ve zamanla kalır; hepsi başarısızsa istek hata verir ve hiçbir şey saklanmaz.
+- **Ne yapıldı (saklama):** Veritabanı şeması sürüm 3. `POST /api/videos` yeni videoda ayrıntılı özet üretir. Eski biçimli özeti olan video olduğu gibi açılır; ayrıntılı özet `POST /api/videos/{video_id}/summary` ile istenir, eski özet silinmez. Çalıştırma kaydı sürümü 11 (`detailed_summary` alanı). `/api/summary` ve `summary_*.txt` değişmedi.
+- **Ne yapıldı (sayfa):** Kısaca, bölüm listesi, bölümler ve Kavramlar. Geniş ekranda video sütunu yerinde kalıyor. "Önceki soru setleri" listesi kaldırıldı; setlere Onay sayfasından gidiliyor.
+- **Nasıl doğrulandı:**
+  - `pytest` geçti (889 test; 41'i yeni, sahte modelle), `npm test` (14), `npm run typecheck` ve `npm run build` geçti.
+  - Şema geçişi kullanıcının veritabanının kopyasında denendi: 3 set, 18 soru, 13 karar, 1 video; önce ve sonra sayılar ve içerik aynı. Asıl dosyaya dokunulmadı; yeni sürüme, güncel backend'in ilk isteğinde geçecek.
+  - Görünmez (headless) Chrome'da geçici veritabanı ve elle yazılmış özetlerle 1440 ve 390 pikselde uzun özet, eski özet, başarısız bölüm ve kavramsız video açıldı; 320 pikselde yatay taşma yok. Başlığa basınca bölüme inme, zamana basınca oynatma, alçak ekranda sütunun kendi içinde kayması, üretim sırasında kilit ve hata sonrası eski özetin kalması denendi (üretim yanıtı taklit edildi).
+- **Tahmini kullanım (25 dakikalık pilot biyoloji videosu, 6 bölüm):** 7 çağrı, yaklaşık 19 bin girdi ve 3 bin çıktı token; liste fiyatıyla (0,15 / 0,60 USD / 1M token) yaklaşık 0,005 USD. Transkriptin token sayısı eski gerçek kayıtlardan hesaplandı; çıktı sayısı varsayımdır.
+- **Bilinen sınırlar:**
+  - Özet kalitesi ölçülmedi; istemler gerçek modelle hiç çalıştırılmadı.
+  - Açıklama, maddeler ve terim tanımları modelin sözüdür. Kod yalnızca alıntının ve terimin transkriptte geçtiğini denetler.
+  - Terim denetimi sözcüğün başına bakar; ekli biçimleri kaçırmamak için seçildi, bu yüzden benzer başlayan başka bir sözcüğü de kabul edebilir.
+  - Saklanan ayrıntılı özet arayüzden yeniden üretilemez; başarısız bölüm öyle kalır.
+
+## 2026-12-28: Ayrıntılı özetin iyileştirilmesi, `summary-v3` (Görev 44)
+- **`summary-v2` denemesi:** Görev 43'ün özeti aynı gün kullanıcının Chrome'unda gerçek modelle bir kez üretildi (pilot biyoloji videosu, 6 bölüm, başarısız bölüm yok). Denemeyi Claude (sohbet) tarayıcı üzerinden yaptı ve metni altyazıyla karşılaştırdı. **Tek video, tek çalıştırma; sistemli ölçüm değildir.**
+  - **İyi yanlar:** Eski özetten çok daha bilgi verici. Karşılaştırılan bilgilerde (1977, 350-400 °C ve 150 °C, prokaryot yapı, klorofil, oksijen, başka gezegenlerde yaşam) uydurma bulunmadı. Bölüme inme, zamana basınca oynatma ve videonun yerinde kalması çalıştı.
+  - **Sorunlar:** Selamlama ve vedalaşma bölüm olmuş. Önemli bilgiler atlanmış (9:19-16:33 arası yedi dakika dört cümle; oksitlenen maddelerin adları, oksidasyonun tanımı, bir istisna ve karşılaştırmanın iki maddesi yok). Altı alıntıdan üçü konuyu desteklemiyor. "Bu bölümde ... ele alınmaktadır" kalıbı sürüyor. Özet arayüzden yeniden üretilemiyor.
+- **Ne yapıldı (istem `summary-v3`; `summary_v2_*` dosyaları duruyor):**
+  - Bölümler yalnızca ders içeriğini kapsar; içerikten önceki ve sonraki transkript blokları hiçbir bölüme verilmez. Kapanışın yeri (`content_end`) geçerli bir blok etiketi değilse yok sayılır. Üst sınır 10 bölüm; uzun ve yoğun kısımların bölünmesi istenir.
+  - Model önce bölümün bilgilerini listeler (`facts`), sonra hepsini içeren açıklamayı yazar. Liste yalnızca çalıştırma kaydına yazılır.
+  - Ders içeriği olmayan bölüm özetten çıkar (`has_content: false`; başarısız bölümden ayrıdır). Yazılabilen hiç bölüm yoksa istek hata verir, hiçbir şey saklanmaz.
+  - Alıntı için 3 aday istenir; transkriptte bulunan ilki kullanılır, soru cümlesi yalnızca başka bulunan aday yoksa seçilir.
+  - Yasak kalıp geçen açıklamalar ve soruyla biten alıntılar kayıtta işaretlenir; metin değiştirilmez. Çalıştırma kaydı sürümü 12.
+  - İstemlerdeki örnekler fizikten uyduruldu; biyoloji videosunun içeriği kullanılmadı.
+- **Ne yapıldı (yeniden üretme):** `POST /api/videos/{video_id}/summary` gövdesinde `regenerate: true`. Yeni özet ancak üretim başarılı olunca eskisinin yerine geçer; aynı anda gelen ikinci istek model çağırmaz. Özetin sonunda, önce onay isteyen "Özeti yeniden çıkar" düğmesi var.
+- **Ne yapıldı (görünüm):** Geniş ekranda bölümün zamanı başlığın solunda.
+- **Nasıl doğrulandı:**
+  - `pytest` geçti (911 test, sahte modelle), `npm test` (14), `npm run typecheck` ve `npm run build` geçti.
+  - Görünmez (headless) Chrome'da geçici veritabanı ve elle yazılmış özetle 1440 ve 390 pikselde onay, vazgeçme, bekleme, hata ve başarı durumları denendi (üretim yanıtı taklit edildi). Hata sonrası ve üretim sırasında eski özet sayfada kaldı.
+- **Tahmini kullanım (aynı 25 dakikalık video, 8 bölüm):** 9 çağrı, yaklaşık 25 bin girdi ve 7 bin çıktı token; liste fiyatıyla yaklaşık 0,008 USD. Girdi, `summary-v2` çalıştırmasının gerçek sayılarından hesaplandı (o çalıştırma: 7 çağrı, 19.352 girdi, 1.877 çıktı); çıktı varsayımdır.
+- **Bilinen sınırlar:**
+  - `summary-v3` gerçek modelle çalıştırılmadı; yukarıdaki sorunları giderdiği gösterilmedi. Özet kalitesi ölçülmedi.
+  - Dersin nerede başlayıp bittiğine model karar verir; yanlış karar verirse o kısım özete girmez. Atlanan bloklar kayıtta `skipped_blocks` alanındadır.
+  - Yasak kalıp ve soru işareti denetimleri biçime bakar; alıntının konuyu gerçekten desteklediğini göstermez.
+
+## 2026-12-28: Özeti kısa parçalardan, bilgi bilgi kurma, `summary-v4` (Görev 45)
+- **`summary-v3` denemesi:** Aynı gün gerçek modelle bir kez üretildi (pilot biyoloji videosu; 5 çağrı, 19.812 girdi ve 2.268 çıktı token, 33 saniye). Sonucu Claude (sohbet) altyazıyla karşılaştırdı. **Tek video, tek çalıştırma; sistemli ölçüm değildir.**
+  - **Düzelenler:** Selamlama, duyuru ve vedalaşma gitti; "Bu bölümde ... ele alınmaktadır" kalıbı yok; "Kısaca" konuyu gerçekten söylüyor; iki tepkime, gece gündüz sürme, hidrojen sülfür ve amonyak özete girdi.
+  - **Sorunlar:** (1) Bilgi yanlışı: kemosentez yapan bakterilerle beslenen karides, yengeç, midye ve deniz yıldızı, kemosentetik canlı diye yazılmış; `summary-v2`'de doğruydu. (2) Üç alıntıdan ikisi yarım; "kemosentezde oksijen açığa" olumsuzluğu dışarıda bıraktığı için anlamı ters çeviriyor. (3) 25 dakika yalnızca üç bölüm, her biri 7 dakikadan uzun. (4) Nitrit, demir, kükürt, oksidasyonun tanımı, "inorganik maddeler enerji vermez" kuralının istisnası ve 21:09-24:44 arasındaki sorular yok. (5) "Akılda kalsın" maddeleri açıklamanın tekrarı.
+- **Tanı (çalıştırma kaydından):**
+  - Taslak yalnızca 4 bölüm önerdi; kod bölüm birleştirmedi. İlki (0:32-2:04) yalnızca duyuru olduğu için doğru biçimde çıkarıldı. Kapanış (1484) doğru ayrıldı.
+  - Nitrit, demir ve kükürt bilgi listesinde vardı, yazarken kayboldu. Oksidasyonun tanımı, istisna ve sondaki sorular listeye hiç girmedi, çıkarırken kayboldu.
+  - Karides bilgisi listede doğruydu ama iki maddeye bölünmüştü ve ikincisi "Bu canlılar arasında" diye başlıyordu; yanlış yazarken oluştu.
+  - Yarım alıntılarda model tam ama altyazıyla birebir aynı olmayan cümleler verdi ("çıkmaz", altyazıda "çıkmıyormuş"); kod uymayan son sözcükleri kırpıp kalanı gösterdi.
+- **Ne yapıldı (üretim, istem `summary-v4`; eski istem dosyaları duruyor):**
+  - **Pencereler (kod):** Transkript yaklaşık 3 dakikalık pencerelere ayrılır; her blok tam bir pencerededir. Önceki pencerenin son bloğu yalnızca bağlam olarak verilir.
+  - **Bilgi çıkarma (pencere başına 1 çağrı):** Her bilgi tek başına anlaşılan bir cümle ve altyazıdan alıntısı. Alıntı kodla aranır; bulunamayan bilgi düşmez, işaretlenir.
+  - **Düzenleme (1 çağrı):** Model yalnızca numaralı bilgileri görür, 4-10 bölüme ayırır, başlıkları ve "Kısaca"yı yazar. Hiçbir yere konmayan bilgiyi kod, zamanı en yakın bölüme ekler. Uydurma numaralar yok sayılır.
+  - **Yazma ve denetim (bölüm başına 2 çağrı):** Açıklama yalnızca bölümün bilgilerinden yazılır. Sonra cümleler altyazıyla karşılaştırılır; "çelişiyor" ya da "altyazıda yok" denen cümle çıkarılır. İki cümleden az kalırsa bilgi listesi gösterilir. **Bu denetim de bir model değerlendirmesidir, kesin sayılmaz.**
+  - **Alıntı:** Yalnızca en az 6 sözcüklü, soru olmayan ve altyazıda cümle sonu noktalamasıyla biten alıntı gösterilir; yoksa alıntı gösterilmez. Noktalamasız altyazıda cümle sonu kodla bilinemez, bu durum işaretlenir.
+  - Pencere ve bölüm çağrıları aynı anda en çok 4 tane yapılır. Çalıştırma kaydı sürümü 13; her çağrıda pencere ya da bölüm numarası var.
+- **Görevde yazmayan üç karar:** Yazma çağrısı başarısız olan bölümde de bilgi listesi gösterilir. Bilgi çıkarılamayan pencerenin zaman aralığı özetin sonunda bir satırla söylenir. Açıklamada aynen geçen "Akılda kalsın" maddesini kod atar.
+- **Ne yapıldı (saklama ve ekran):** Şema değişmedi; yeni alanlar özetin JSON'ında. v2 ve v3 özetleri açılmaya devam ediyor. Bekleme cümlesi yenilendi, zaman aşımı 5 dakikadan 10 dakikaya çıktı.
+- **Nasıl doğrulandı:**
+  - `pytest` geçti (950 test, sahte modelle), `npm test` (14), `npm run typecheck` ve `npm run build` geçti. Koşut çağrıların token sayılarının karışmadığı, dört çağrı gerçekten aynı anda sürerken test edildi.
+  - Pilot videonun gerçek altyazısında (model çağrısı olmadan) 50 blok 8 pencereye ayrıldı, her blok tam bir pencerede. `summary-v3`'ün iki yarım alıntısı yeni ölçütle eleniyor.
+  - Görünmez (headless) Chrome'da geçici veritabanı ve elle yazılmış özetle bilgi listesine düşen bölüm, eksik aralık satırı, bekleme cümlesi ve v2 özeti denendi.
+- **Tahmini kullanım (aynı 25 dakikalık video, 80-120 bilgi, 8-10 bölüm):** 25-29 çağrı, 52-60 bin girdi ve 12-18 bin çıktı token; liste fiyatıyla yaklaşık 0,015-0,02 USD; 1-1,5 dakika. Bilgi sayısı ve çıktı uzunluğu varsayımdır.
+- **Bilinen sınırlar:**
+  - `summary-v4` gerçek modelle çalıştırılmadı; yukarıdaki sorunları giderdiği gösterilmedi. Özet kalitesi ölçülmedi.
+  - Kod, çıkarılan bilginin bir bölüme girdiğini denetler; modelin altyazıdaki her bilgiyi çıkardığını ya da yazarken hiçbirini atlamadığını denetlemez. Modelin "tekrar" saydığı bilgi de yanlışlıkla birleştirilmiş olabilir (kayıtta `merged_facts`).
+  - "Kısaca" metni, kavram tanımları ve bilgi listesinin kendisi denetlenmez. Bilgi yanlış çıkarıldıysa, madde listesine düşen bölümde yanlış bilgi görünebilir.
+  - Alıntının yalnızca sonu denetlenir; cümlenin başından sözcük eksik olabilir.
+  - Çok uzun videolarda bölüm sayısı 10'da kaldığı için bölüm başına bilgi artar.
+
+## 2026-12-28: `summary-v4` denemesi, sonuç: kabul edilmedi
+- **Ne yapıldı:** `summary-v4` gerçek modelle bir kez çalıştırıldı (pilot biyoloji videosu, 72 saniye, 10 bölüm; 29 çağrı, 60.230 girdi ve 14.728 çıktı token, liste fiyatıyla yaklaşık 0,018 USD). Denemeyi Claude (sohbet) kullanıcının Chrome'unda yaptı ve metni altyazıyla karşılaştırdı. **Tek video, tek çalıştırma; sistemli ölçüm değildir.**
+- **Düzelenler:** Alıntıların sonu kesilmiyor, ama cümlenin ortasından başlayan alıntı var (ör. 3:07). Oksidasyon ve 21:09 sonrası özete girdi.
+- **Sorunlar:**
+  - Yanlış bilgi: "Güneş ışığı olmayan yerlerde besin üretimi yoktur."
+  - Anlamsız cümle: "Keçi ve inek gibi canlılar, sağlam temellerle yolumuza örnek olarak verilebilir."
+  - Bölümler arasında çok tekrar var.
+  - Nitrit, demir ve kükürt eksik.
+  - Cümle denetimi bu hataları yakalamadı.
+- **Çalıştırma kaydında görülenler:**
+  - Denetim bütün bölümlerde çalıştı ve yalnızca iki cümle çıkardı. Biri altyazıya uygundu (karides, yengeç, midye ve deniz yıldızının kemosentez yapan bakterilerle beslendiği); ötekinin gerekçesi de cümlenin doğru olduğunu söylüyor.
+  - Nitrit, demir ve kükürt bilgi olarak çıkarılmıştı; düzenleme adımında model bu bilgiyi yanlışlıkla başka bir bilginin tekrarı saydı ve bilgi düştü.
+  - Model 119 bilginin 58 tanesini hiçbir bölüme koymadı; bunları kod zamana göre yerleştirdi.
+  - Anlamsız cümlenin kaynağı videonun başındaki tanıtım kesiti; altyazıda da bozuk geçiyor.
+- **Sonuç:** `summary-v4` kabul edilmedi, özet deneysel durumda. Sıradaki adım özet için ayrı bir model denemek (yapılmadı).

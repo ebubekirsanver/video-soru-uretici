@@ -17,5 +17,5 @@ export default function SetList() {
       </p>
     );
   }
-  return <SetItems sets={state.data} showTitle />;
+  return <SetItems sets={state.data} />;
 }

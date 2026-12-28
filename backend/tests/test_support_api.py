@@ -150,7 +150,7 @@ def test_on_record_has_support_check(setup, runs_dir):
     r = client.post("/api/questions", json={"url": VID, "check_support": True})
     (path,) = runs_dir.glob("*.json")
     record = runs.load_run(path)
-    assert record["record_version"] == 10  # token sınırı eklendiği için sürüm 10
+    assert record["record_version"] == 13  # ayrıntılı özet kaydı (summary-v4) için sürüm 13
     assert record["request"]["check_support"] is True
     assert record["response"] == r.json()
     sc = record["support_check"]

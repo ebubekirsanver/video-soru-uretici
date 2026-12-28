@@ -7,7 +7,9 @@ Eşzamanlılık: model istemcisi istekler arasında paylaşılabilir. Bu yüzden
 çağrı bilgisi istemcide değil, isteğe özel nesnede birikir. `OpenAIClient`
 token bilgisini yalnızca bir `ContextVar`'a yazar (`llm.py`); her istek kendi bağlamında
 (FastAPI'de ayrı iş parçacığı ve bağlam kopyası) çalıştığı için aynı anda
-gelen iki istek birbirinin ölçümünü göremez.
+gelen iki istek birbirinin ölçümünü göremez. Ayrıntılı özet çağrıları istek içinde
+koşut yapar: her iş parçacığının bağlamı ayrı olduğu için token bilgisi karışmaz,
+`llm_calls` kayıtları `item` (pencere ya da bölüm numarası) ile ayırt edilir ve bitiş sırasındadır.
 
 Maliyet hesaplanmaz: kayda yalnızca model adı ve token sayıları yazılır.
 Fiyat kullanıcıdan gelecek ve kayıt dışında hesaplanacak.
@@ -20,7 +22,7 @@ from typing import Literal
 
 from app.services.llm import TOKEN_FIELDS, LLMClient, LLMNotConfigured, last_usage, reset_usage
 
-Purpose = Literal["summary", "questions", "support", "topics"]
+Purpose = Literal["summary", "questions", "support", "topics", "summary_extract", "summary_organize", "summary_write", "summary_check"]
 
 # Testlerde sabit saat verilebilsin diye ayrı ad
 clock = time.perf_counter
@@ -96,9 +98,9 @@ class RunMetrics:
         """Bu amaçla yapılan çağrılardan en az biri yanıt döndürdü mü?"""
         return any(c["purpose"] == purpose and c["ok"] for c in self.llm_calls)
 
-    def track(self, llm: LLMClient, purpose: Purpose) -> "TrackedLLM":
+    def track(self, llm: LLMClient, purpose: Purpose, item: int | None = None) -> "TrackedLLM":
         """Model istemcisini, çağrıları bu isteğe kaydeden ince bir sarmalayıcıyla döndürür."""
-        return TrackedLLM(llm, self, purpose)
+        return TrackedLLM(llm, self, purpose, item)
 
     def as_dict(self) -> dict:
         """Kayda yazılacak `metrics` alanı; `total_ms` istek başından bu ana kadardır."""
@@ -119,8 +121,8 @@ class TrackedLLM:
     Dönüş tipi değişmez (`str`); servis kodu sarmalayıcıyı fark etmez.
     """
 
-    def __init__(self, inner: LLMClient, metrics: RunMetrics, purpose: Purpose):
-        self.inner, self.metrics, self.purpose = inner, metrics, purpose
+    def __init__(self, inner: LLMClient, metrics: RunMetrics, purpose: Purpose, item: int | None = None):
+        self.inner, self.metrics, self.purpose, self.item = inner, metrics, purpose, item
         self.model = inner.model
 
     def complete(self, system: str, user: str, json_mode: bool = False, max_tokens: int | None = None) -> str:
@@ -141,6 +143,7 @@ class TrackedLLM:
                 self.metrics.llm_calls.append(
                     {
                         "purpose": self.purpose,
+                        **({} if self.item is None else {"item": self.item}),
                         "ms": _ms(start),
                         "model": self.model,
                         "ok": ok,
