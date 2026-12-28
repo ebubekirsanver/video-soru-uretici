@@ -16,8 +16,8 @@
 | 9 · Otomatik doğrulama | Alıntı-cevap destek kontrolü ve kodla yazım kuralları var; sadakat, Bloom ve benzerlikle tekrar eleme yok. | kısmen |
 | 10 · Yeniden üretim | Yapılmadı. | yapılmadı |
 | 11 · Görev kuyruğu | Yapılmadı. | yapılmadı |
-| 12 · Web arayüzü | Bağlantı formu, özet kartı ve soru kartları olan bir prototip yapıldı. | tamamlandı (prototip) |
-| 13 · Öğretmen onay ekranı | Konu + Bloom soruları saklanıyor; öğretmen onaylıyor, gerekçeyle reddediyor ya da kararı geri alıyor. Soru metnini düzenleme ve giriş sistemi yok. | kısmen |
+| 12 · Web arayüzü | Ana sayfa, özet ve soru üretimi, öğretmen onayı ve öğrenci alıştırması ekranları var; videolar ve özetler saklanıyor. | tamamlandı (prototip) |
+| 13 · Öğretmen onay ekranı | Konu + Bloom soruları saklanıyor; öğretmen onaylıyor, gerekçeyle reddediyor, kararı geri alıyor ve onaylı soruları öğrenci bağlantısıyla yayımlıyor. Soru metnini düzenleme ve giriş sistemi yok. | kısmen |
 | 14 · İzleme ve günlükleme | Her isteğin süresi, token sayısı ve hataları kayda yazılıyor; maliyet hesabı ve kayıt görme aracı yok. | kısmen |
 | 15 · Değerlendirme | Yapılmadı. | yapılmadı |
 
@@ -1474,3 +1474,48 @@ RAG koşulunun (AS1) altyapısı kuruldu. API, istemler, soru üretimi ve fronte
   - Video adı saklanmıyor; listede video kimliği görünür.
   - Video süresi önbellekteki transkriptin son altyazısının bitişidir, videonun gerçek süresi değildir. Önbellek yoksa boş kalır ve çizgi son kaynağa göre ölçeklenir.
   - Yazı tipi derleme sırasında Google'dan indirilir; ilk derleme internet ister.
+
+## 2026-12-28: Video kaydı, öğrenci alıştırması ve öteki ekranların yeni görünümü (Görev 41)
+- **Görev 40'ın eksik kalan denemesi:** Önceki kayıtta "gerçek üretimle uçtan uca akış denenmedi" yazıyordu. Kullanıcı bunu 2026-12-28'de denedi (pilot biyoloji videosu, bütün videodan: `context_mode: full`): 6 soru üretildi, set saklandı, onay ekranı açıldı ve video 11:33'teki kaynağa gitti (ekran görüntüsüyle görüldü). Aşağıdaki iki onay ekranı düzeltmesi bu denemeden çıktı.
+- **Ne yapıldı (onay ekranı):** Sorular kaynak zamanına göre sıralanıyor, zamanı olmayan sonda. Yeni ret gerekçesi: "Başka bir sorunun tekrarı" (`duplicate`).
+- **Ne yapıldı (video kaydı):**
+  - Veritabanı şeması sürüm 2: `videos` tablosu ve setlerde alıştırma kodu. Geçiş tek işlemde; hata olursa hiçbir şey değişmez.
+  - `POST /api/videos` özeti bir kez üretir, sonra kayıttan döndürür. `GET /api/videos` ve `GET /api/videos/{id}` okur. Başlık YouTube oEmbed'den; alınamazsa boş kalır ve sonraki istekte yeniden denenir.
+  - Ana deney koruması `routers_common.py`'ye taşındı; setler ve videolar aynı denetimi kullanıyor.
+- **Ne yapıldı (alıştırma):** `POST /api/sets/{id}/practice` tahmin edilemez bir kod üretir (onaylı soru yoksa 409). `GET /api/practice/{kod}` yalnızca o anda onaylı soruları döndürür; yanıtta set kimliği, karar, gerekçe, not ve bekleyen ya da reddedilen soru sayısı yok.
+- **Ne yapıldı (ekranlar):** Ana sayfa, `/video/[videoId]` ve `/alistirma/[token]` yeni tasarımla yazıldı; onay ekranına öğrenci bağlantısı, destek kontrolü satırı ve eksik soru notu eklendi. Taban çizgisi arayüzden kalktı. Tasarımdan farklar `docs/tasarim/README.md`'de.
+- **Silinenler:** `health-status.tsx`, `question-card.tsx`, `questions-section.tsx`, `summary-result.tsx`, `onay/layout.tsx`; `globals.css`'teki eski kurallar; `api.ts`'teki `getSummary` ve `getQuestions`. Üst menü, hata kutusu ve oynatıcı `frontend/components/`'a taşındı. Ayrı sağlık göstergesi yok: sunucuya ulaşılamazsa video listesinin yerinde hata çıkar.
+- **Nasıl doğrulandı:**
+  - `pytest` geçti (848 test, 26'sı yeni, Windows), `npm test` (14 test), `npm run typecheck` ve `npm run build` geçti.
+  - Şema geçişi kullanıcının veritabanının kopyasında denendi: 1 set, 6 soru, 7 karar; önce ve sonra sayılar ve içerik aynı. Asıl dosyaya dokunulmadı.
+  - Görünmez (headless) Chrome'da, geçici veritabanı ve elle yazılmış verilerle dört ekran 1440 ve 390 pikselde açıldı ve tasarım dosyalarındaki ölçülerle karşılaştırıldı; 320 pikselde yatay taşma yok, 44 pikselden küçük düğme ya da bağlantı bulunmadı.
+  - Aynı ortamda denenen akışlar: geçersiz bağlantı, 409, kayıtlı özetin açılması, üretim sırasında kilit, hiç soru çıkmaması, bağlantı oluşturma ve kopyalama (pano kapalıyken de), alıştırmanın baştan sona çözülmesi, boş liste, geçersiz kod, sunucuya ulaşılamaması, koyu tema ayarı.
+  - Alıştırmada cevaptan önce YouTube'a hiç istek gitmediği, alıntının ve kaynak zamanının sayfada olmadığı, cevapların sunucuya gönderilmediği ağ kaydından görüldü.
+- **Denenmeyen:** gerçek özet ve soru üretimi (OpenAI) ile yeni ekranlar; YouTube'dan gerçek başlık alma; gerçek telefon, ekran okuyucu, Chrome dışındaki tarayıcılar; üretimin zaman aşımına uğraması. "Bu anı izle" düğmesine basılınca oynatıcı başladı ama 6 saniye içinde görüntü gelmedi (siyah kaldı); nedeni araştırılmadı.
+- **Bilinen sınırlar:**
+  - Uygulama yerelde çalıştığı için öğrenci bağlantısı yalnızca aynı bilgisayarda açılır. SUS uygulamasından önce çözülecek.
+  - Giriş sistemi yok. Doğru cevaplar alıştırma yanıtının içinde gelir, tarayıcı araçlarını bilen öğrenci görebilir; not verilmediği için kabul edildi.
+  - Öğrenci cevapları toplanmıyor; sayfa yenilenince alıştırma baştan başlar.
+  - Süre, son altyazının bitişidir; videonun gerçek süresi olmayabilir.
+  - Ana sayfadaki listede video başına tek işlem bağlantısı var. Seti olan bir videonun özet sayfasına, bağlantısı yeniden yapıştırılarak gidilir (kayıtlı özet açılır, model çağrılmaz).
+
+## 2026-12-28: Gerçek tarayıcı denemesinde çıkan düzeltmeler (Görev 42)
+- **Deneme:** Görev 41'in ekranları aynı gün kullanıcının Chrome'unda, gerçek veriyle (pilot biyoloji videosu) denendi. Denemeyi Claude (sohbet) tarayıcı üzerinden yaptı.
+  - **Çalışan:** ana sayfa, kayıtlı özet ve gerçek YouTube başlığı, alıştırmanın baştan sona çözülmesi, "Bu anı izle"nin 2:14'ten oynaması, cevaptan önce oynatıcının yüklenmemesi, soru sırası, yeni ret gerekçesi, gerekçesiz reddin kilitli oluşu, 390 pikselde yatay taşma olmaması, üretim seçeneğinin doğru `context_mode` göndermesi (istek araya girilerek yakalandı, sunucuya gitmedi).
+  - **Bulunan ve bu görevde düzeltilen:** aşağıdaki dört madde.
+  - **Denenmeyen:** gerçek telefon, ekran okuyucu. Bu denemedeki iki set de `context_mode: full` ile üretilmişti; RAG düzeltmelerden sonra denendi (aşağıda).
+- **Düzeltmelerden sonraki deneme (aynı gün, kullanıcının Chrome'u; denemeyi Claude, sohbet, tarayıcı üzerinden yaptı):**
+  - **RAG ile gerçek üretim:** pilot biyoloji videosu, `POST /api/sets`, `context_mode: rag`, `questions-v3`. 6 konudan 6 soru üretildi, 5'inin alıntısı doğrulandı, set onay ekranında açıldı. Tek çalıştırmadır; soru kalitesi ölçülmedi.
+  - **Zamana basınca oynatma:** özet sayfasında 9:19 ve 16:33, onay ekranında 18:14 o andan oynadı.
+- **Ne yapıldı (yalnızca arayüz):**
+  1. **Zamana basınca video o andan oynuyor** (özetteki konular, alıştırma sonucundaki tekrar zamanları, onay ekranındaki işaretler ve transkript satırları). Yalnızca soru değiştiyse (Önceki / Sonraki, karar sonrası) oynamıyor, oynuyorsa duruyor; daha önce oynatılmış videoda kapak resmi yerine o saniyenin karesi kalıyor. Video ekranda değilse görünür alana kaydırılıyor. Tarayıcı oynatmayı engellerse video o ana hazır bekliyor.
+  2. **Başlıktaki mavi çerçeve kalktı:** ilk açılışta odak başlığa taşınmıyor; tıklanamayan öğelerde çerçeve görünmüyor.
+  3. **Telefonda zaman çizgisi tek satırlık gösterge oldu.** Transkript satırları telefonda hiç görünmüyordu; açılıp kapanan "Transkriptteki kaynaklar" listesi olarak eklendi (kapalı başlar).
+  4. **Ana sayfada videonun adı özet sayfasına bağlantı.** Görev 41 kaydındaki "bağlantısı yeniden yapıştırılarak gidilir" sınırı böylece kalktı.
+- **Nasıl doğrulandı:**
+  - `pytest` (848 test), `npm test` (14 test) ve `npm run typecheck` geçti.
+  - Görünmez (headless) Chrome'da geçici veritabanı, elle yazılmış veri ve deney dışı bir YouTube videosuyla 1. maddedeki kuralın bütün satırları denendi; oynatıcının durumu ve saniyesi okundu. Oynatmanın engellenmesi, telefon genişliğinde kaydırma (azaltılmış hareket ayarıyla da) ve klavyeyle gezinme de denendi.
+- **Bilinen sınırlar:**
+  - Görünmez Chrome'da videonun ortasındaki anlar (2:00 ve sonrası) YouTube'un 5 numaralı oynatma hatasını verdi; bu yüzden deneme videonun ilk 50 saniyesindeki zamanlarla yapıldı. Kullanıcının Chrome'unda videonun ortasındaki anlar da oynadı (2:14, 9:19, 16:33, 18:14).
+  - Hiç oynatılmamış ya da henüz yüklenmekte olan videoda soru değişince kapak resmi görünür; YouTube'un oynatıcısı bu durumda oynatmadan kare gösteremiyor.
+  - Düzeltmeler gerçek telefonda ve ekran okuyucuyla denenmedi.

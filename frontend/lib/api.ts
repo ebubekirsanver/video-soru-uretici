@@ -1,15 +1,7 @@
-// Backend ile konuşan istek kodu. Bileşenler fetch'i doğrudan kullanmaz,
-// buradaki fonksiyonları çağırır (12c ve 12d de aynı dosyayı kullanacak).
-// Türler backend/app/schemas.py ile birebir aynıdır; orası değişirse burası da güncellenmeli.
+// Backend ile konuşan istek kodu. Bileşenler fetch'i doğrudan kullanmaz, buradaki fonksiyonları çağırır.
+// Türler backend/app/schemas.py ile aynıdır; orası değişirse burası da güncellenmeli.
 
 import { API_URL } from "./config";
-
-export type TranscriptMode = "clean" | "raw";
-
-export interface SummaryRequest {
-  url: string;
-  transcript_mode?: TranscriptMode; // backend varsayılanı "clean"
-}
 
 export interface SummaryTopic {
   title: string;
@@ -19,30 +11,15 @@ export interface SummaryTopic {
   start_verified: boolean;
 }
 
-export interface SummaryResponse {
-  video_id: string;
-  language: string;
-  transcript_mode: TranscriptMode;
-  model: string;
-  summary: string;
-  topics: SummaryTopic[];
-}
-
 /** AS1 koşulu. rag: konu için erişilen transkript parçaları; full: transkriptin tamamı. */
 export type ContextMode = "full" | "rag";
 
-export interface QuestionsRequest {
+export interface SetRequest {
   url: string;
-  // 1-20, backend varsayılanı 5. context_mode ile konu sayısıdır; Bloom eşlemesi
-  // otomatik yapılacaksa 6 olmalı (backend bloom_levels verilmezse 6 konu ister)
-  count?: number;
-  transcript_mode?: TranscriptMode; // backend varsayılanı "clean"; rag yalnızca "clean" ile
-  // true ise her doğrulanmış soru için ayrı bir (ücretli) model çağrısıyla alıntının
-  // doğru cevabı destekleyip desteklemediği sorulur; backend varsayılanı false
+  context_mode: ContextMode;
+  count: number; // konu sayısı; backend Bloom düzeylerini kendisi eşlesin diye 6 olmalı
+  // true ise doğrulanmış soru sayısı kadar ek, ücretli model çağrısı yapılır; backend varsayılanı false
   check_support?: boolean;
-  // Verilirse konu çıkarma + konu başına bir soru (Bloom yönlendirmeli istem, backend
-  // varsayılanı questions-v3). Verilmezse taban çizgisi (questions-v1).
-  context_mode?: ContextMode;
 }
 
 /** destekliyor / kısmen / desteklemiyor: modelin değerlendirmesi.
@@ -56,43 +33,6 @@ export interface SupportOut {
   reason: string; // en fazla bir cümlelik gerekçe
 }
 
-export interface QuestionOut {
-  question: string;
-  options: string[]; // 4 seçenek
-  correct_index: number; // 0-3
-  explanation: string;
-  // Doğrulandıysa transkriptteki metin; doğrulanamadıysa modelin yazdığı alıntı
-  source_quote: string;
-  // Alıntının başladığı transkript satırının (segment) başlangıcı; doğrulanamadıysa null
-  source_start_seconds: number | null;
-  verified: boolean; // alıntı transkriptte bulundu mu (sorunun doğruluğunu göstermez)
-  quote_match: "exact" | "trimmed" | null;
-  // Yalnızca check_support=true iken gelir; kapalıyken anahtar yanıtta hiç yoktur
-  support?: SupportOut;
-  // Yalnızca context_mode ile gelir (taban çizgisinde anahtar yoktur).
-  // topic: sorunun üretildiği konu, çoğunlukla "Başlık: açıklama" biçiminde.
-  topic?: string | null;
-  // Hedef Bloom düzeyi: sorunun istemde hedeflendiği düzeydir; sorunun gerçekten
-  // bu düzeyde olduğu iddia edilmez.
-  bloom_level?: string | null;
-}
-
-export interface QuestionsResponse {
-  video_id: string;
-  transcript_mode: TranscriptMode;
-  model: string;
-  prompt_version: string; // taban çizgisinde questions-v1, context_mode ile questions-v3 (varsayılan)
-  // context_mode ile istenen konu sayısı; taban çizgisinde istenen soru sayısı
-  requested_count: number;
-  returned_count: number;
-  verified_count: number;
-  questions: QuestionOut[];
-  // Yalnızca context_mode verildiyse gelir (AS1 koşulu)
-  context_mode?: ContextMode;
-  // Yalnızca check_support=true iken gelir: destek kontrolünde kullanılan istem sürümü
-  support_prompt_version?: string;
-}
-
 // --- Soru setleri ve öğretmen onayı (backend/app/routers_sets.py) ---
 
 export type DecisionStatus = "approved" | "rejected" | "pending";
@@ -104,24 +44,39 @@ export interface QuestionState {
   decided_at: string | null;
 }
 
-export interface SetQuestion extends QuestionOut, QuestionState {
+export interface SetQuestion extends QuestionState {
   question_id: string;
-  position: number;
+  position: number; // üretimdeki sıra; liste kaynak zamanına göre gelir
+  question: string;
+  options: string[]; // 4 seçenek
+  correct_index: number; // 0-3
+  explanation: string;
+  // Doğrulandıysa transkriptteki metin; doğrulanamadıysa modelin yazdığı alıntı
+  source_quote: string;
+  source_start_seconds: number | null; // alıntının başladığı altyazı satırı; doğrulanamadıysa null
+  topic?: string | null; // çoğunlukla "Başlık: açıklama"
+  bloom_level?: string | null; // hedef düzey; sorunun gerçekten bu düzeyde olduğu iddia edilmez
+  support?: SupportOut; // yalnızca destek kontrolü yapıldıysa
 }
 
-export interface SetResponse extends QuestionsResponse {
+export interface SetResponse {
   set_id: string | null; // model hiç soru üretmediyse set saklanmaz
-  created_at: string | null;
+  video_id: string;
+  title: string | null;
+  practice_token: string | null; // öğrenci bağlantısı oluşturulduysa
   duration_seconds: number | null; // altyazının bitişi; videonun gerçek süresi olmayabilir
+  requested_count: number; // istenen konu sayısı
+  returned_count: number;
   questions: SetQuestion[];
 }
 
 export interface SetSummary {
   set_id: string;
   video_id: string;
+  title: string | null;
+  practice_token: string | null;
   created_at: string;
   context_mode: ContextMode;
-  prompt_version: string;
   question_count: number;
   pending_count: number;
   approved_count: number;
@@ -138,6 +93,43 @@ export interface DecisionResponse extends QuestionState {
   question_id: string;
 }
 
+// --- Videolar (backend/app/routers_videos.py) ---
+
+export interface VideoSummary {
+  video_id: string;
+  title: string | null; // YouTube'dan alınamadıysa null
+  duration_seconds: number | null;
+  has_summary: boolean;
+  last_set: SetSummary | null;
+}
+
+export interface VideoResponse {
+  video_id: string;
+  title: string | null;
+  duration_seconds: number | null;
+  summary: string | null; // henüz çıkarılmadıysa null
+  topics: SummaryTopic[];
+  sets: SetSummary[]; // yeniden eskiye
+}
+
+// --- Öğrenci alıştırması (backend/app/routers_practice.py) ---
+
+export interface PracticeQuestion {
+  question: string;
+  options: string[];
+  correct_index: number;
+  explanation: string;
+  source_quote: string | null; // transkriptte bulunamadıysa null
+  source_start_seconds: number | null;
+}
+
+export interface PracticeResponse {
+  video_id: string;
+  title: string | null;
+  duration_seconds: number | null;
+  questions: PracticeQuestion[]; // yalnızca onaylı sorular
+}
+
 /** Hatanın türü: arayüz her birine ayrı, sade bir Türkçe mesaj gösterir. */
 export type ApiErrorKind =
   | "invalid_url" // 422: backend bağlantıyı geçersiz buldu
@@ -145,8 +137,9 @@ export type ApiErrorKind =
   | "transcript_unavailable" // 404: altyazı yok / kapalı / video erişilemiyor / temizlikten sonra boş
   | "llm_not_configured" // 503: sunucuda OpenAI API anahtarı tanımlı değil
   | "protected_video" // 409: video ana deney listesinde
+  | "no_approved" // 409: sette onaylı soru yok, alıştırma oluşturulamaz
   | "protected_list_unavailable" // 503: ana deney listesi okunamadı
-  | "not_found" // 404: soru seti ya da soru yok
+  | "not_found" // 404: kayıt yok (video, set, soru ya da alıştırma)
   | "youtube_blocked" // 503: YouTube bu ağdan gelen istekleri engelledi
   | "llm_failed" // 502: OpenAI çağrısı başarısız ya da yanıt bozuk
   | "server" // diğer HTTP hataları (ör. 500)
@@ -171,7 +164,7 @@ export class ApiError extends Error {
 const DEFAULT_TIMEOUT_MS = 180_000;
 // Konu + Bloom soru üretimi: konu çıkarma, konu başına bir model çağrısı ve ilk istekte
 // BGE-M3 gömme modelinin yüklenmesi (yaklaşık 1 dakika) nedeniyle daha uzun sürer
-export const TOPIC_QUESTIONS_TIMEOUT_MS = 300_000;
+const TOPIC_QUESTIONS_TIMEOUT_MS = 300_000;
 
 interface RequestOptions {
   signal?: AbortSignal; // bileşen kapanınca isteği iptal etmek için
@@ -201,7 +194,7 @@ function kindForStatus(status: number, body: unknown, notFound: ApiErrorKind): A
     return isList ? "invalid_request" : "invalid_url";
   }
   if (status === 404) return notFound;
-  if (status === 409) return "protected_video";
+  if (status === 409) return readDetail(body)?.includes("onaylı soru yok") ? "no_approved" : "protected_video";
   if (status === 503) {
     // Hata türü yalnızca çalıştırma kaydında; API yanıtında ayırt edici olan mesajın kendisi
     const detail = readDetail(body);
@@ -246,39 +239,49 @@ async function requestJson<T>(
   return body as T;
 }
 
-/** POST /api/summary: videonun Türkçe özetini ve konu başlıklarını ister. */
-export function getSummary(request: SummaryRequest, options?: RequestOptions): Promise<SummaryResponse> {
-  return postJson<SummaryResponse>("/api/summary", request, options);
+const STORE_TIMEOUT_MS = 20_000; // model çağrısı yok; yerel kayıt okunur ya da yazılır
+
+function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+  return requestJson<T>(path, { cache: "no-store" }, { signal, timeoutMs: STORE_TIMEOUT_MS }, "not_found");
 }
 
-/** POST /api/questions: videodan doğrulanmış çoktan seçmeli sorular ister. */
-export function getQuestions(request: QuestionsRequest, options?: RequestOptions): Promise<QuestionsResponse> {
-  return postJson<QuestionsResponse>("/api/questions", request, options);
+/** Videonun özetini getirir; kayıtlı değilse sunucu özeti çıkarır (ücretli model çağrısı) ve saklar. */
+export function createVideo(url: string, signal?: AbortSignal): Promise<VideoResponse> {
+  return postJson<VideoResponse>("/api/videos", { url }, { signal });
 }
 
-const REVIEW_TIMEOUT_MS = 20_000; // model çağrısı yok; yerel kayıt okunur ya da yazılır
-
-/** POST /api/sets: Konu + Bloom sorularını üretir ve öğretmen onayı için saklar. */
-export function createSet(
-  request: QuestionsRequest & { context_mode: ContextMode },
-  options?: RequestOptions,
-): Promise<SetResponse> {
-  return postJson<SetResponse>("/api/sets", request, options);
+/** Kayıtlı videolar, en son işlem yapılan üstte. */
+export function getVideos(signal?: AbortSignal): Promise<VideoSummary[]> {
+  return getJson<VideoSummary[]>("/api/videos", signal);
 }
 
-/** GET /api/sets: saklanan setler, yeniden eskiye. */
+export function getVideo(videoId: string, signal?: AbortSignal): Promise<VideoResponse> {
+  return getJson<VideoResponse>(`/api/videos/${encodeURIComponent(videoId)}`, signal);
+}
+
+/** Konu + Bloom sorularını üretir ve öğretmen onayı için saklar. */
+export function createSet(request: SetRequest, signal?: AbortSignal): Promise<SetResponse> {
+  return postJson<SetResponse>("/api/sets", request, { signal, timeoutMs: TOPIC_QUESTIONS_TIMEOUT_MS });
+}
+
+/** Saklanan setler, yeniden eskiye. */
 export function getSets(signal?: AbortSignal): Promise<SetSummary[]> {
-  return requestJson<SetSummary[]>("/api/sets", { cache: "no-store" }, { signal, timeoutMs: REVIEW_TIMEOUT_MS }, "not_found");
+  return getJson<SetSummary[]>("/api/sets", signal);
 }
 
-/** GET /api/sets/{id}: set, soruları ve güncel durumları. */
+/** Set, soruları (kaynak zamanına göre) ve güncel durumları. */
 export function getSet(setId: string, signal?: AbortSignal): Promise<SetResponse> {
-  return requestJson<SetResponse>(
-    `/api/sets/${encodeURIComponent(setId)}`,
-    { cache: "no-store" },
-    { signal, timeoutMs: REVIEW_TIMEOUT_MS },
-    "not_found",
-  );
+  return getJson<SetResponse>(`/api/sets/${encodeURIComponent(setId)}`, signal);
+}
+
+/** Öğrenci bağlantısının kodunu üretir; kod varsa aynısı döner. */
+export function createPractice(setId: string): Promise<{ practice_token: string }> {
+  return postJson(`/api/sets/${encodeURIComponent(setId)}/practice`, {}, { timeoutMs: STORE_TIMEOUT_MS }, "not_found");
+}
+
+/** Öğrencinin göreceği sorular: yalnızca o anda onaylı olanlar. */
+export function getPractice(token: string, signal?: AbortSignal): Promise<PracticeResponse> {
+  return getJson<PracticeResponse>(`/api/practice/${encodeURIComponent(token)}`, signal);
 }
 
 /** Öğretmen kararını kaydeder; dönen değer sorunun sunucudaki yeni durumudur. */
@@ -286,7 +289,7 @@ export function sendDecision(setId: string, questionId: string, body: DecisionRe
   return postJson<DecisionResponse>(
     `/api/sets/${encodeURIComponent(setId)}/questions/${encodeURIComponent(questionId)}/decision`,
     body,
-    { timeoutMs: REVIEW_TIMEOUT_MS },
+    { timeoutMs: STORE_TIMEOUT_MS },
     "not_found",
   );
 }
@@ -312,13 +315,15 @@ export function describeError(err: unknown): { title: string; detail: string | n
     case "protected_video":
       return {
         title: "Bu video ana deney listesinde.",
-        detail: "Ana deney bitmeden bu videodan burada soru üretilemez. Başka bir video deneyin.",
+        detail: "Ana deney bitmeden bu videonun özeti çıkarılamaz ve sorusu üretilemez. Başka bir video deneyin.",
       };
     case "protected_list_unavailable":
       return {
-        title: "Soru üretimi şu an kapalı.",
-        detail: "Sunucu ana deney video listesini okuyamadı. Liste okunmadan soru üretilmez.",
+        title: "Özet ve soru üretimi şu an kapalı.",
+        detail: "Sunucu ana deney video listesini okuyamadı. Liste okunmadan üretim yapılmaz.",
       };
+    case "no_approved":
+      return { title: "Bu sette onaylı soru yok.", detail: "Önce en az bir soruyu onaylayın." };
     case "not_found":
       return { title: "Kayıt bulunamadı.", detail: err.detail };
     case "youtube_blocked":

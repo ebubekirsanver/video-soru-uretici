@@ -1,0 +1,226 @@
+/* Ekranların ortak parçaları: üst menü, oynatıcı, alıntı, hata kutusu, düğmeler. Renkler app/globals.css içinde. */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Üst menü */
+.topBar {
+  padding: 16px clamp(16px, 2.6vw, 40px);
+  background: var(--night);
+  color: var(--night-text);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 24px;
+  font-size: 15px;
+}
+
+.header a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+}
+
+.header .brand {
+  font-weight: 700;
+}
+
+.menu {
+  display: flex;
+  gap: 4px 24px;
+}
+
+.menu a {
+  justify-content: center;
+  min-width: 44px;
+  color: var(--night-muted);
+  font-weight: 500;
+}
+
+.menu .menuActive {
+  color: var(--night-text);
+  font-weight: 700;
+  text-decoration: underline 2px;
+  text-underline-offset: 7px;
+}
+
+/* Tek sütunlu sayfalar: liste, yükleniyor ve hata görünümü */
+.plainMain {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 32px clamp(16px, 3.4vw, 40px);
+  font-size: 16px;
+}
+
+.pageTitle {
+  margin: 0 0 20px;
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+}
+
+/* Soru setleri listesi */
+.setList {
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+  list-style: none;
+}
+
+.setLink {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  text-decoration: none;
+}
+
+.setLink:hover .setName {
+  text-decoration: underline;
+}
+
+.setName {
+  flex: 1 1 200px;
+  font-weight: 700;
+}
+
+.setMeta {
+  color: var(--ink-muted);
+}
+
+.setCounts {
+  flex-basis: 100%;
+  font-size: 15px;
+}
+
+.error {
+  padding: 12px 14px;
+  border: 1px solid var(--reject);
+  border-radius: 4px;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.error strong {
+  color: var(--reject);
+}
+
+.error p {
+  margin: 2px 0 0;
+}
+
+.error button {
+  margin-top: 10px;
+}
+
+/* Oynatıcı ve altındaki alıntı */
+.videoBox {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: var(--video);
+}
+
+.player,
+.player iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.player[hidden] {
+  display: none;
+}
+
+.videoFallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 10%;
+  font-size: 17px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.videoFallback p {
+  margin: 0;
+}
+
+.videoFallback a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+}
+
+.quote {
+  margin: 0;
+  font-size: clamp(14px, 1.45vw, 20px);
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.highlight {
+  background: var(--mark);
+  color: var(--ink);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  padding: 3px 8px;
+}
+
+.noTime {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+}
+
+.smallButton {
+  border: 2px solid var(--ink);
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.smallButton:disabled {
+  border-color: var(--line);
+  color: var(--ink-muted);
+}
+
+.bigButton {
+  min-height: 60px;
+  padding: 0 32px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--approve);
+  color: var(--paper);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.bigButton:disabled {
+  background: var(--line);
+  color: var(--ink-muted);
+}

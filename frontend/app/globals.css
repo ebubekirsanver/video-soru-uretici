@@ -1,38 +1,28 @@
-/* Sade temel stiller; ek CSS kütüphanesi kullanılmıyor */
+/* Bütün ekranların ortak temeli. Kaynak: docs/tasarim/. Tasarım yalnızca açık temadır:
+   tarayıcının koyu tema ayarı renkleri değiştirmez. */
 :root {
-  --bg: #ffffff;
-  --fg: #1f2328;
-  --muted: #59636e;
-  --border: #d1d9e0;
-  --ok: #1a7f37;
-  --ok-bg: #dafbe1;
-  --down: #cf222e;
-  --down-bg: #ffebe9;
-  --checking: #59636e;
-  --checking-bg: #f6f8fa;
-  --warn: #9a6700;
-  --warn-bg: #fff8c5;
-  --info: #0969da;
-  --info-bg: #ddf4ff;
-}
+  --ink: #101418;
+  --ink-soft: #2a333a;
+  --ink-muted: #4b565e;
+  --paper: #ffffff;
+  --line: #d5dadd;
+  --field-line: #7c8890;
+  --night: #101418;
+  --night-text: #f2f4f5;
+  --night-soft: #c9d1d6;
+  --night-muted: #a9b4bc;
+  --night-line: #2a333a;
+  --track: #3a454d;
+  --video: #06222f;
+  --mark: #ffd43b;
+  --approve: #0b6e47;
+  --reject: #b3261e;
+  --approve-on-night: #2fb57c;
+  --reject-on-night: #f0685c;
+  --warning: #9a3412;
+  --focus: #4da3ff;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0d1117;
-    --fg: #e6edf3;
-    --muted: #9198a1;
-    --border: #3d444d;
-    --ok: #3fb950;
-    --ok-bg: #12261e;
-    --down: #f85149;
-    --down-bg: #2d1214;
-    --checking: #9198a1;
-    --checking-bg: #151b23;
-    --warn: #d29922;
-    --warn-bg: #2b2111;
-    --info: #4493f8;
-    --info-bg: #121d2f;
-  }
+  color-scheme: light;
 }
 
 * {
@@ -41,575 +31,41 @@
 
 body {
   margin: 0;
-  background: var(--bg);
-  color: var(--fg);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
   line-height: 1.5;
 }
 
-main {
-  max-width: 720px;
-  margin: 0 auto;
-  padding: 48px 16px;
+h1,
+h2,
+h3 {
+  margin: 0;
 }
 
-h1 {
-  margin: 0 0 8px;
-  font-size: 1.75rem;
-}
-
-.muted {
-  color: var(--muted);
-}
-
-/* Sunucu sağlık göstergesi */
-.health {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  margin-top: 24px;
-  padding: 12px 16px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-
-.health .dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.health .label {
-  font-weight: 600;
-}
-
-.health .url {
-  color: var(--muted);
-  font-size: 0.85rem;
-  overflow-wrap: anywhere;
-}
-
-.health button {
-  margin-left: auto;
-  padding: 4px 12px;
-  border: 1px solid currentColor;
-  border-radius: 6px;
-  background: transparent;
+a {
   color: inherit;
-  font: inherit;
+}
+
+button,
+input,
+textarea {
+  font-family: inherit;
+}
+
+button {
   cursor: pointer;
 }
 
-.health-ok {
-  color: var(--ok);
-  background: var(--ok-bg);
-  border-color: var(--ok);
+button:disabled {
+  cursor: not-allowed;
 }
 
-.health-ok .dot {
-  background: var(--ok);
+:is(button, a, input, textarea):focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 
-.health-down {
-  color: var(--down);
-  background: var(--down-bg);
-  border-color: var(--down);
-}
-
-.health-down .dot {
-  background: var(--down);
-}
-
-.health-checking {
-  color: var(--checking);
-  background: var(--checking-bg);
-}
-
-.health-checking .dot {
-  background: var(--checking);
-}
-
-/* Bağlantı formu ve sonuç */
-.summary {
-  margin-top: 32px;
-}
-
-.summary label {
-  display: block;
-  margin-bottom: 6px;
-  font-weight: 600;
-}
-
-.summary .row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.summary input {
-  flex: 1 1 280px;
-  min-width: 0;
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg);
-  color: var(--fg);
-  font: inherit;
-}
-
-.summary input[aria-invalid="true"] {
-  border-color: var(--down);
-}
-
-/* Ana eylem düğmeleri: "Özet çıkar" ve "Soruları üret" (seçenek düğmeleri bu stili almaz) */
-.summary form button,
-button.primary {
-  padding: 8px 16px;
-  border: 1px solid var(--fg);
-  border-radius: 6px;
-  background: var(--fg);
-  color: var(--bg);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.summary form button:disabled,
-button.primary:disabled {
-  opacity: 0.6;
-  cursor: progress;
-}
-
-.field-error {
-  margin: 6px 0 0;
-  color: var(--down);
-  font-size: 0.9rem;
-}
-
-.alert {
-  margin-top: 16px;
-  padding: 12px 16px;
-  border: 1px solid var(--down);
-  border-radius: 8px;
-  background: var(--down-bg);
-  color: var(--down);
-}
-
-.alert p {
-  margin: 4px 0 0;
-  color: var(--fg);
-  font-size: 0.9rem;
-  overflow-wrap: anywhere;
-}
-
-/* Özet sonuç kartı */
-.result-card {
-  margin-top: 16px;
-  padding: 20px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-
-.result-card .meta {
-  margin: 0 0 16px;
-  color: var(--muted);
-  font-size: 0.8rem;
-  overflow-wrap: anywhere;
-}
-
-.result-card h2 {
-  margin: 20px 0 8px;
-  font-size: 1.1rem;
-}
-
-.result-card h2:first-of-type {
-  margin-top: 0;
-}
-
-.summary-text {
-  margin: 0 0 12px;
-  font-size: 1.05rem;
-  line-height: 1.7;
-}
-
-.topics {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.topics li + li {
-  border-top: 1px solid var(--border);
-}
-
-.topics a {
-  display: flex;
-  gap: 12px;
-  align-items: baseline;
-  padding: 8px 4px;
-  color: inherit;
-  text-decoration: none;
-}
-
-.topics a:hover .topic-title,
-.topics a:focus-visible .topic-title {
-  text-decoration: underline;
-}
-
-.topics .time {
-  flex-shrink: 0;
-  min-width: 3.5em;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Blok etiketlerinden biri olmayan konu zamanı */
-.topics .time-unverified {
-  color: var(--down);
-  font-size: 0.75rem;
-  white-space: nowrap;
-}
-
-.result-card .note {
-  margin: 12px 0 0;
-  color: var(--muted);
-  font-size: 0.8rem;
-}
-
-/* Soru bölümü ve soru kartları */
-.questions {
-  margin-top: 32px;
-}
-
-.questions h2 {
-  margin: 0 0 12px;
-  font-size: 1.1rem;
-}
-
-.question-list .meta,
-.question-list .note {
-  color: var(--muted);
-  font-size: 0.8rem;
-}
-
-.question-list .meta {
-  margin: 16px 0 0;
-}
-
-.question-list .note {
-  margin: 16px 0 0;
-}
-
-.question-card {
-  margin-top: 16px;
-  padding: 16px 20px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-
-/* Kaynağı doğrulanamayan soru: kesikli kenar ve uyarı rozeti */
-.question-card.unverified {
-  border-style: dashed;
-  border-color: var(--down);
-}
-
-.question-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.question-no {
-  color: var(--muted);
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-
-.badge-unverified {
-  padding: 1px 8px;
-  border: 1px solid var(--down);
-  border-radius: 999px;
-  background: var(--down-bg);
-  color: var(--down);
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
-.question-text {
-  margin: 8px 0 12px;
-  font-size: 1.05rem;
-  font-weight: 600;
-}
-
-.options {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.option {
-  display: flex;
-  width: 100%;
-  gap: 10px;
-  align-items: baseline;
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: transparent;
-  color: var(--fg);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.option:hover:not(:disabled) {
-  border-color: var(--fg);
-}
-
-.option:disabled {
-  cursor: default;
-}
-
-.option .letter {
-  flex-shrink: 0;
-  font-weight: 700;
-}
-
-.option .option-text {
-  flex: 1;
-}
-
-.option .mark {
-  flex-shrink: 0;
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-
-.option.is-correct {
-  border-color: var(--ok);
-  background: var(--ok-bg);
-  color: var(--ok);
-}
-
-.option.is-wrong {
-  border-color: var(--down);
-  background: var(--down-bg);
-  color: var(--down);
-}
-
-.reveal {
-  margin-top: 12px;
-}
-
-.verdict {
-  margin: 0 0 4px;
-  font-weight: 700;
-}
-
-.verdict-ok {
-  color: var(--ok);
-}
-
-.verdict-wrong {
-  color: var(--down);
-}
-
-.explanation {
-  margin: 0 0 12px;
-}
-
-.source {
-  padding: 10px 12px;
-  border-radius: 6px;
-  background: var(--checking-bg);
-  font-size: 0.9rem;
-}
-
-.source-status {
-  margin: 0;
-  font-weight: 600;
-}
-
-.source blockquote {
-  margin: 6px 0;
-  padding-left: 10px;
-  border-left: 3px solid var(--border);
-  font-style: italic;
-  overflow-wrap: anywhere;
-}
-
-.source-time {
-  margin: 0;
-}
-
-.source-time a {
-  color: inherit;
-  font-variant-numeric: tabular-nums;
-}
-
-/* "Soruları üret" düğmesi ve destek kontrolü onay kutusu */
-.question-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-}
-
-.support-toggle {
-  display: inline-flex;
-  gap: 6px;
-  align-items: baseline;
-  font-size: 0.9rem;
-  cursor: pointer;
-}
-
-.support-toggle:has(input:disabled) {
-  opacity: 0.6;
-  cursor: progress;
-}
-
-/* Model değerlendirmesi: renk + simge + metin */
-.support {
-  margin: 6px 0;
-  padding: 6px 10px;
-  border-left: 3px solid var(--border);
-  border-radius: 4px;
-}
-
-.support p {
-  margin: 0;
-}
-
-.support-label {
-  font-weight: 600;
-}
-
-.support-reason {
-  font-size: 0.85rem;
-}
-
-.support-yes {
-  border-color: var(--ok);
-  background: var(--ok-bg);
-}
-
-.support-yes .support-label {
-  color: var(--ok);
-}
-
-.support-partial {
-  border-color: var(--warn);
-  background: var(--warn-bg);
-}
-
-.support-partial .support-label {
-  color: var(--warn);
-}
-
-.support-no {
-  border-color: var(--down);
-  background: var(--down-bg);
-}
-
-.support-no .support-label {
-  color: var(--down);
-}
-
-.support-none {
-  border-style: dashed;
-  color: var(--muted);
-}
-
-/* 12f: soru üretim biçimi seçimi (Konu + Bloom RAG / tam transkript / taban çizgisi) */
-.mode-select {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  margin: 0;
-  padding: 4px 10px 6px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-
-.mode-select legend {
-  padding: 0 4px;
-  color: var(--muted);
-  font-size: 0.75rem;
-}
-
-.mode-option {
-  display: inline-flex;
-  gap: 6px;
-  align-items: baseline;
-  font-size: 0.9rem;
-  cursor: pointer;
-}
-
-.mode-select:disabled {
-  opacity: 0.6;
-}
-
-.mode-select:disabled .mode-option {
-  cursor: progress;
-}
-
-.mode-help {
-  margin: 8px 0 0;
-  color: var(--muted);
-  font-size: 0.85rem;
-}
-
-/* Sonuç özeti: koşul ve istem sürümü satırı (yalnızca Konu + Bloom yolunda) */
-.question-list .condition-line {
-  color: var(--fg);
-}
-
-.question-list .meta.meta-follow {
-  margin-top: 4px;
-}
-
-.topic-gap-note {
-  margin: 8px 0 0;
-  padding: 6px 10px;
-  border-left: 3px solid var(--warn);
-  border-radius: 4px;
-  background: var(--warn-bg);
-  font-size: 0.85rem;
-}
-
-/* Soru kartında hedef Bloom düzeyi ve konu (yalnızca Konu + Bloom yolunda) */
-.badge-bloom {
-  padding: 1px 8px;
-  border: 1px solid var(--info);
-  border-radius: 999px;
-  background: var(--info-bg);
-  color: var(--info);
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
-.question-topic {
-  margin: 8px 0 0;
-  color: var(--muted);
-  font-size: 0.85rem;
-  font-weight: 600;
-}
-
-.question-text.after-topic {
-  margin-top: 2px;
-}
-
-/* Saklanan soruların onay ekranı bağlantısı */
-.review-link {
-  margin: 16px 0 0;
-  font-weight: 600;
-}
-
-.review-link a {
-  color: inherit;
+/* Odağın yalnızca ekran okuyucu için taşındığı, tıklanamayan öğeler (başlık gibi) */
+[tabindex="-1"]:focus {
+  outline: none;
 }

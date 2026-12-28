@@ -1,101 +1,85 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import { describeError, getSummary, type SummaryResponse } from "@/lib/api";
+import ErrorBox from "@/components/error-box";
+import ui from "@/components/ui.module.css";
+import { createVideo, describeError } from "@/lib/api";
 import { validateYouTubeUrl } from "@/lib/youtube";
-import QuestionsSection from "./questions-section";
-import SummaryResult from "./summary-result";
+import styles from "./home.module.css";
 
-type State =
-  | { phase: "idle" }
-  | { phase: "loading" }
-  | { phase: "error"; title: string; detail: string | null }
-  // url: özeti çıkarılan bağlantı; sorular da bununla istenir (kutu sonradan değişse bile)
-  | { phase: "success"; result: SummaryResponse; url: string };
-
+/** Özeti ister ve video sayfasına gider. Kayıtlı özet yeniden üretilmez, hemen açılır. */
 export default function SummaryForm() {
+  const router = useRouter();
   const [url, setUrl] = useState("");
   const [fieldError, setFieldError] = useState<string | null>(null);
-  const [state, setState] = useState<State>({ phase: "idle" });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
   const controllerRef = useRef<AbortController | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
-  // Sayfadan çıkılırsa süren isteği iptal et
   useEffect(() => () => controllerRef.current?.abort(), []);
 
-  const loading = state.phase === "loading";
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (loading) return;
-
+    if (busy) return;
     const problem = validateYouTubeUrl(url);
     setFieldError(problem);
-    if (problem) return; // geçersiz bağlantıyla istek gönderilmez
+    setError(null);
+    if (problem) {
+      inputRef.current?.focus();
+      return; // geçersiz bağlantıyla istek gönderilmez
+    }
 
-    controllerRef.current?.abort();
     const controller = new AbortController();
     controllerRef.current = controller;
-    setState({ phase: "loading" });
-
+    setBusy(true);
     try {
-      const requestedUrl = url.trim();
-      const result = await getSummary({ url: requestedUrl }, { signal: controller.signal });
-      setState({ phase: "success", result, url: requestedUrl });
+      const video = await createVideo(url.trim(), controller.signal);
+      router.push(`/video/${video.video_id}`); // düğme, yeni sayfa açılana kadar kilitli kalır
     } catch (err) {
-      if (controller.signal.aborted) return; // iptal edilen istek ekranı değiştirmesin
-      setState({ phase: "error", ...describeError(err) });
+      if (controller.signal.aborted) return;
+      setError(err);
+      setBusy(false);
     }
   }
 
   return (
-    <section className="summary">
-      <form onSubmit={handleSubmit} noValidate>
-        <label htmlFor="video-url">YouTube video bağlantısı</label>
-        <div className="row">
-          <input
-            id="video-url"
-            type="url"
-            inputMode="url"
-            placeholder="https://www.youtube.com/watch?v=..."
-            value={url}
-            onChange={(e) => {
-              setUrl(e.target.value);
-              if (fieldError) setFieldError(null); // yazmaya başlayınca uyarı kalksın
-            }}
-            readOnly={loading}
-            aria-invalid={fieldError ? true : undefined}
-            aria-describedby={fieldError ? "video-url-error" : undefined}
-            autoComplete="off"
-          />
-          <button type="submit" disabled={loading}>
-            {loading ? "Özet hazırlanıyor..." : "Özet çıkar"}
-          </button>
+    <form className={styles.form} onSubmit={submit} noValidate>
+      <label>
+        YouTube bağlantısı
+        <input
+          ref={inputRef}
+          type="url"
+          inputMode="url"
+          autoComplete="off"
+          placeholder="https://www.youtube.com/watch?v=..."
+          value={url}
+          readOnly={busy}
+          onChange={(e) => {
+            setUrl(e.target.value);
+            setFieldError(null);
+          }}
+          aria-invalid={fieldError ? true : undefined}
+          aria-describedby={fieldError ? "url-error" : undefined}
+        />
+      </label>
+      <button type="submit" className={ui.bigButton} disabled={busy}>
+        {busy ? "Özetleniyor..." : "Özetle"}
+      </button>
+      {fieldError && (
+        <p id="url-error" role="alert" className={styles.formNote}>
+          {fieldError}
+        </p>
+      )}
+      <p role="status" className={styles.formNote} hidden={!busy}>
+        {busy && "Altyazı okunuyor ve özet yazılıyor. Uzun videolarda birkaç dakika sürebilir."}
+      </p>
+      {error !== null && (
+        <div className={styles.formError}>
+          <ErrorBox {...describeError(error)} />
         </div>
-        {fieldError && (
-          <p id="video-url-error" className="field-error" role="alert">
-            {fieldError}
-          </p>
-        )}
-      </form>
-
-      <div aria-live="polite">
-        {loading && <p className="muted">Özet hazırlanıyor... Video uzunsa bu birkaç dakika sürebilir.</p>}
-
-        {state.phase === "error" && (
-          <div className="alert" role="alert">
-            <strong>{state.title}</strong>
-            {state.detail && <p>{state.detail}</p>}
-          </div>
-        )}
-
-        {state.phase === "success" && (
-          <>
-            <SummaryResult result={state.result} />
-            {/* Yeni özet istenince bu bölüm kaldırılır, eski sorular da gider */}
-            <QuestionsSection url={state.url} />
-          </>
-        )}
-      </div>
-    </section>
+      )}
+    </form>
   );
 }

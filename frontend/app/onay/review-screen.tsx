@@ -1,7 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import AppHeader from "@/components/app-header";
+import ErrorBox from "@/components/error-box";
+import ui from "@/components/ui.module.css";
+import { useLoad } from "@/components/use-load";
 import {
   ApiError,
   describeError,
@@ -12,49 +16,30 @@ import {
   type SetQuestion,
   type SetResponse,
 } from "@/lib/api";
-import { nextPending, NOTE_MAX_LENGTH, REJECT_REASONS, reasonLabel, reviewSummary, STATUS_TEXT } from "@/lib/review";
-import { topicTitle } from "../question-card";
-import ErrorBox from "./error-box";
+import { missingQuestionsNote, topicTitle } from "@/lib/format";
+import { nextPending, NOTE_MAX_LENGTH, REJECT_REASONS, reasonLabel, reviewSummary, STATUS_TEXT, SUPPORT_TEXT } from "@/lib/review";
 import styles from "./onay.module.css";
-import ReviewHeader from "./review-header";
+import PracticeLink from "./practice-link";
 import VideoPanel from "./video-panel";
-
-type State = { phase: "loading" } | { phase: "error"; error: unknown } | { phase: "ready"; set: SetResponse };
 
 /** Seti sunucudan okur; kararlar sunucuda durduğu için sayfa yenilenince kaybolmaz. */
 export default function ReviewScreen({ setId }: { setId: string }) {
-  const [state, setState] = useState<State>({ phase: "loading" });
-  const [attempt, setAttempt] = useState(0);
+  const load = useCallback((signal: AbortSignal) => getSet(setId, signal), [setId]);
+  const { state, retry } = useLoad(load);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    getSet(setId, controller.signal)
-      .then((set) => setState({ phase: "ready", set }))
-      .catch((error) => {
-        if (!controller.signal.aborted) setState({ phase: "error", error });
-      });
-    return () => controller.abort();
-  }, [setId, attempt]);
-
-  if (state.phase === "ready") return <Review setId={setId} initial={state.set} />;
+  if (state.phase === "ready") return <Review setId={setId} initial={state.data} />;
   return (
     <>
-      <div className={styles.topBar}>
-        <ReviewHeader />
+      <div className={ui.topBar}>
+        <AppHeader current="review" />
       </div>
-      <main className={styles.listMain}>
-        <h1 className={styles.listTitle}>Öğretmen onayı</h1>
+      <main className={ui.plainMain}>
+        <h1 className={ui.pageTitle}>Öğretmen onayı</h1>
         {state.phase === "loading" ? (
           <p role="status">Sorular yükleniyor...</p>
         ) : (
           <>
-            <ErrorBox
-              {...describeError(state.error)}
-              onRetry={() => {
-                setState({ phase: "loading" });
-                setAttempt((n) => n + 1);
-              }}
-            />
+            <ErrorBox {...describeError(state.error)} onRetry={retry} />
             <p>
               <Link href="/onay">Soru setlerine dön</Link>
             </p>
@@ -101,6 +86,7 @@ function Review({ setId, initial }: { setId: string; initial: SetResponse }) {
   const statuses = questions.map((q) => q.status);
   const summary = reviewSummary(statuses);
   const waiting = question.status === "pending";
+  const missing = missingQuestionsNote(initial.requested_count, initial.returned_count);
   const position = `Soru ${selected + 1} / ${questions.length}`;
 
   function closeForm() {
@@ -149,7 +135,7 @@ function Review({ setId, initial }: { setId: string; initial: SetResponse }) {
   return (
     <div className={styles.review} data-rejecting={showForm || undefined}>
       <section aria-label="Video ve transkript" className={styles.videoSide}>
-        <ReviewHeader />
+        <AppHeader current="review" />
         <div className={styles.phoneStatus}>
           <strong>{position}</strong>
           <span>{summary}</span>
@@ -169,7 +155,7 @@ function Review({ setId, initial }: { setId: string; initial: SetResponse }) {
           <strong>{position}</strong>
           <span>{summary}</span>
         </div>
-        <p role="status" className={styles.srOnly}>
+        <p role="status" className={ui.srOnly}>
           {announcement}
         </p>
 
@@ -199,6 +185,7 @@ function Review({ setId, initial }: { setId: string; initial: SetResponse }) {
               <p>{question.source_quote}</p>
             </div>
           )}
+          {question.support && <p className={styles.support}>{SUPPORT_TEXT[question.support.label] ?? question.support.label}</p>}
           {question.explanation && (
             <div className={styles.block}>
               <h2>Açıklama</h2>
@@ -297,7 +284,7 @@ function Review({ setId, initial }: { setId: string; initial: SetResponse }) {
                   </p>
                   {question.note && <p>Not: {question.note}</p>}
                 </div>
-                <button type="button" className={styles.smallButton} disabled={busy} onClick={() => decide({ decision: "pending" })}>
+                <button type="button" className={ui.smallButton} disabled={busy} onClick={() => decide({ decision: "pending" })}>
                   {busy ? "Kaydediliyor..." : "Kararı geri al"}
                 </button>
               </div>
@@ -312,6 +299,14 @@ function Review({ setId, initial }: { setId: string; initial: SetResponse }) {
               Sonraki soru
             </button>
           </nav>
+
+          {missing && <p className={styles.missing}>{missing}</p>}
+          <PracticeLink
+            setId={setId}
+            initialToken={initial.practice_token}
+            approved={statuses.filter((s) => s === "approved").length}
+            pending={statuses.filter((s) => s === "pending").length}
+          />
         </div>
       </main>
     </div>

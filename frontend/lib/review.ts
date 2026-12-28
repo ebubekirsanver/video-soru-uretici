@@ -1,5 +1,5 @@
 // Öğretmen onayının ekrandan bağımsız kuralları ve metinleri.
-import type { DecisionStatus } from "./api";
+import type { DecisionStatus, SupportLabel } from "./api";
 
 // Kodlar ve sıraları backend/app/schemas.py, RejectReason ile aynıdır (tests/test_sets.py denetler)
 export const REJECT_REASONS = [
@@ -9,6 +9,7 @@ export const REJECT_REASONS = [
   { code: "wording", label: "Anlatım ya da yazım hatası" },
   { code: "caption_error", label: "Altyazı tanıma hatası" },
   { code: "bloom_mismatch", label: "Bloom düzeyi uymuyor" },
+  { code: "duplicate", label: "Başka bir sorunun tekrarı" },
   { code: "other", label: "Diğer" },
 ];
 
@@ -18,6 +19,15 @@ export const STATUS_TEXT: Record<DecisionStatus, string> = {
   pending: "bekliyor",
   approved: "onaylandı",
   rejected: "reddedildi",
+};
+
+/** Alıntı-cevap destek kontrolünün sonucu. Bir model değerlendirmesidir, kesin değildir; metin bunu söyler. */
+export const SUPPORT_TEXT: Record<SupportLabel, string> = {
+  destekliyor: "Model değerlendirmesi: alıntı cevabı destekliyor. Kesin değildir.",
+  kısmen: "Model değerlendirmesi: alıntı cevabı kısmen destekliyor. Kesin değildir.",
+  desteklemiyor: "Model değerlendirmesi: alıntı cevabı desteklemiyor. Kesin değildir.",
+  "kontrol edilmedi": "Model değerlendirmesi yapılmadı: alıntı transkriptte bulunamadı.",
+  "kontrol edilemedi": "Model değerlendirmesi alınamadı.",
 };
 
 export function reasonLabel(code: string): string {

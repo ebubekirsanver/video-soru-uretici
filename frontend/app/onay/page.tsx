@@ -1,15 +1,18 @@
-import ReviewHeader from "./review-header";
+import type { Metadata } from "next";
+import AppHeader from "@/components/app-header";
+import ui from "@/components/ui.module.css";
 import SetList from "./set-list";
-import styles from "./onay.module.css";
+
+export const metadata: Metadata = { title: "Öğretmen onayı" };
 
 export default function ReviewListPage() {
   return (
     <>
-      <div className={styles.topBar}>
-        <ReviewHeader current="list" />
+      <div className={ui.topBar}>
+        <AppHeader current="review" />
       </div>
-      <main className={styles.listMain}>
-        <h1 className={styles.listTitle}>Soru setleri</h1>
+      <main className={ui.plainMain}>
+        <h1 className={ui.pageTitle}>Soru setleri</h1>
         <SetList />
       </main>
     </>

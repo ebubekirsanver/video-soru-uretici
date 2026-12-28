@@ -1,0 +1,192 @@
+/* Özet ve soru üretimi. Kaynak: docs/tasarim/OzetVideo.dc.html (telefon aynı düzenin dar hâlidir). */
+.page {
+  display: flex;
+  flex-wrap: wrap;
+  min-height: 100vh;
+}
+
+.side {
+  display: flex;
+  flex: 1 1 480px;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 16px clamp(16px, 2.6vw, 40px) 40px;
+  background: var(--night);
+  color: var(--night-text);
+}
+
+.modes {
+  min-width: 0;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.modes legend {
+  margin-bottom: 10px;
+  padding: 0;
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.modes label {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 13px 0;
+  border-top: 1px solid var(--night-line);
+  cursor: pointer;
+}
+
+.modes:disabled label {
+  cursor: not-allowed;
+}
+
+.modes input {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  margin: 1px 0 0;
+  accent-color: var(--night-text);
+}
+
+.modes strong,
+.modes label span span {
+  display: block;
+}
+
+.modes strong {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.modes label span span {
+  margin-top: 2px;
+  color: var(--night-muted);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.progress,
+.sideNote {
+  margin: 0;
+  font-size: 15px;
+}
+
+.sideNote {
+  color: var(--night-muted);
+}
+
+.error > div {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.error a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+}
+
+.main {
+  display: flex;
+  flex: 1.15 1 480px;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+  padding: 28px clamp(16px, 4vw, 64px) 40px;
+  overflow-wrap: anywhere;
+}
+
+.main h1 {
+  font-size: clamp(34px, 3.4vw, 48px);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.08;
+}
+
+.main h2 {
+  margin-bottom: 12px;
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.duration {
+  margin: 0 0 8px;
+  color: var(--ink-muted);
+  font-size: 15px;
+}
+
+.summary {
+  max-width: 36em;
+  color: var(--ink-soft);
+  font-size: 19px;
+  line-height: 1.55;
+}
+
+.summary p {
+  margin: 0;
+}
+
+.summary p + p {
+  margin-top: 14px;
+}
+
+.topics {
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+  list-style: none;
+}
+
+.topics li {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.topics button {
+  flex: 0 0 64px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 16px;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.topics h3 {
+  min-width: 0;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.topics h3 span {
+  color: var(--warning);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.note {
+  margin: 10px 0 0;
+  color: var(--ink-muted);
+  font-size: 15px;
+}
+
+.missing p {
+  margin: 0 0 12px;
+  font-size: 17px;
+}
+
+.missing [role="status"] {
+  margin-top: 12px;
+}

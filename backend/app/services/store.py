@@ -1,9 +1,10 @@
-"""Soru setleri ve öğretmen kararları için kalıcı kayıt (SQLite, Aşama 13).
+"""Videolar, soru setleri ve öğretmen kararları için kalıcı kayıt (SQLite, Aşama 13).
 
 - Python'un kendi sqlite3 modülü; dosya APP_DB ayarında (varsayılan backend/data/uygulama.db, git dışında).
 - Her işlem kendi bağlantısını açıp kapatır: FastAPI eşzamanlı işlevleri ayrı iş parçacıklarında çalıştırır.
 - `decisions` tablosuna yalnızca satır eklenir (tetikleyiciler güncelleme ve silmeyi engeller). Sorunun durumu
   son karardır; hiç kararı yoksa pending. "Kararı geri al" yeni bir pending satırıdır, geçmiş silinmez.
+- Şema sürümleri sırayla uygulanır (_MIGRATIONS); geçiş tek işlemdir, hata olursa hiçbir şey değişmez.
 - Ana deney soruları buraya girmez: experiment/ana_deney.py /api/questions'ı kullanır, o uç nokta saklamaz.
 """
 
@@ -16,11 +17,10 @@ from pathlib import Path
 from typing import Iterator
 
 from app.config import get_settings
-from app.schemas import QuestionsResponse
+from app.schemas import QuestionsResponse, SummaryResponse
 
-SCHEMA_VERSION = 1  # PRAGMA user_version
-
-_SCHEMA = (
+# Sürüm 1: setler, sorular, kararlar
+_V1 = (
     """CREATE TABLE question_sets (
         seq INTEGER PRIMARY KEY AUTOINCREMENT,
         id TEXT NOT NULL UNIQUE,
@@ -66,8 +66,37 @@ _SCHEMA = (
         BEGIN SELECT RAISE(ABORT, 'kararlar silinmez'); END""",
 )
 
+# Sürüm 2: video kaydı (özet boş olabilir) ve öğrenci alıştırmasının kodu
+_V2 = (
+    """CREATE TABLE videos (
+        video_id TEXT PRIMARY KEY,
+        title TEXT,
+        duration_seconds REAL,
+        summary TEXT,
+        topics TEXT,
+        summary_model TEXT,
+        summary_at TEXT,
+        created_at TEXT NOT NULL
+    )""",
+    """INSERT INTO videos (video_id, duration_seconds, created_at)
+        SELECT video_id, MAX(duration_seconds), MIN(created_at) FROM question_sets GROUP BY video_id""",
+    "ALTER TABLE question_sets ADD COLUMN practice_token TEXT",
+    "CREATE UNIQUE INDEX question_sets_practice ON question_sets (practice_token)",
+)
+
+_MIGRATIONS = (_V1, _V2)  # sıra: sürüm 0 -> 1, 1 -> 2
+SCHEMA_VERSION = len(_MIGRATIONS)  # PRAGMA user_version
+
 # Sorunun son kararı (varsa)
 _LATEST = "LEFT JOIN decisions d ON d.id = (SELECT MAX(id) FROM decisions WHERE question_id = q.id)"
+_COUNTS = (
+    "COUNT(q.id) AS question_count, "
+    "SUM(COALESCE(d.decision, 'pending') = 'pending') AS pending_count, "
+    "SUM(COALESCE(d.decision, 'pending') = 'approved') AS approved_count, "
+    "SUM(COALESCE(d.decision, 'pending') = 'rejected') AS rejected_count"
+)
+# Videodaki sıra; kaynağı bulunamayanlar sonda. Saklanan position değişmez
+_BY_SOURCE = "ORDER BY q.source_start_seconds IS NULL, q.source_start_seconds, q.position"
 
 
 def _now() -> str:
@@ -75,18 +104,18 @@ def _now() -> str:
 
 
 def _migrate(conn: sqlite3.Connection) -> None:
-    """Tabloları ilk kullanımda oluşturur; sürüm user_version'da tutulur."""
+    """Eksik şema sürümlerini tek işlemde uygular; sürüm user_version'da tutulur."""
     if conn.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION:
         return
     conn.execute("BEGIN IMMEDIATE")  # aynı anda iki ilk istek gelirse tabloları yalnızca biri oluşturur
     try:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-        if version == 0:
-            for statement in _SCHEMA:
-                conn.execute(statement)
-            conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
-        elif version != SCHEMA_VERSION:
+        if version > SCHEMA_VERSION:
             raise sqlite3.DatabaseError(f"Veritabanı sürümü {version}; bu uygulama sürüm {SCHEMA_VERSION} bekliyor.")
+        for statements in _MIGRATIONS[version:]:
+            for statement in statements:
+                conn.execute(statement)
+        conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
         conn.execute("COMMIT")
     except BaseException:
         conn.execute("ROLLBACK")
@@ -107,39 +136,55 @@ def _connect() -> Iterator[sqlite3.Connection]:
         conn.close()
 
 
+@contextmanager
+def _transaction() -> Iterator[sqlite3.Connection]:
+    with _connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            yield conn
+            conn.execute("COMMIT")
+        except BaseException:
+            conn.execute("ROLLBACK")
+            raise
+
+
 def ensure_ready() -> None:
     """Veritabanı açılabiliyor mu; ücretli üretimden önce denenir ki üretilen sorular kaybolmasın."""
     with _connect():
         pass
 
 
+def _ensure_video(conn: sqlite3.Connection, video_id: str, duration_seconds: float | None) -> None:
+    """Video satırı yoksa özeti boş olarak ekler; bilinen süreyi yazar, bilinmeyen süre eskisini silmez."""
+    conn.execute(
+        "INSERT INTO videos (video_id, duration_seconds, created_at) VALUES (?, ?, ?) ON CONFLICT (video_id) "
+        "DO UPDATE SET duration_seconds = COALESCE(excluded.duration_seconds, duration_seconds)",
+        (video_id, duration_seconds, _now()),
+    )
+
+
 def create_set(response: QuestionsResponse, duration_seconds: float | None) -> str:
     """Seti ve sorularını tek işlemde yazar; set kimliğini döndürür."""
     set_id = secrets.token_urlsafe(16)  # tahmin edilemez
-    with _connect() as conn:
-        conn.execute("BEGIN IMMEDIATE")
-        try:
-            conn.execute(
-                "INSERT INTO question_sets (id, video_id, duration_seconds, created_at, context_mode, transcript_mode, "
-                "prompt_version, support_prompt_version, model, requested_count) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (set_id, response.video_id, duration_seconds, _now(), response.context_mode, response.transcript_mode,
-                 response.prompt_version, response.support_prompt_version, response.model, response.requested_count),
-            )
-            conn.executemany(
-                "INSERT INTO questions (id, set_id, position, question, options, correct_index, explanation, source_quote, "
-                "source_start_seconds, verified, quote_match, topic, bloom_level, support) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                [
-                    (secrets.token_urlsafe(8), set_id, position, q.question, json.dumps(q.options, ensure_ascii=False),
-                     q.correct_index, q.explanation, q.source_quote, q.source_start_seconds, int(q.verified), q.quote_match,
-                     q.topic, q.bloom_level, json.dumps(q.support.model_dump(), ensure_ascii=False) if q.support else None)
-                    for position, q in enumerate(response.questions, 1)
-                ],
-            )
-            conn.execute("COMMIT")
-        except BaseException:
-            conn.execute("ROLLBACK")
-            raise
+    with _transaction() as conn:
+        _ensure_video(conn, response.video_id, duration_seconds)
+        conn.execute(
+            "INSERT INTO question_sets (id, video_id, duration_seconds, created_at, context_mode, transcript_mode, "
+            "prompt_version, support_prompt_version, model, requested_count) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (set_id, response.video_id, duration_seconds, _now(), response.context_mode, response.transcript_mode,
+             response.prompt_version, response.support_prompt_version, response.model, response.requested_count),
+        )
+        conn.executemany(
+            "INSERT INTO questions (id, set_id, position, question, options, correct_index, explanation, source_quote, "
+            "source_start_seconds, verified, quote_match, topic, bloom_level, support) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [
+                (secrets.token_urlsafe(8), set_id, position, q.question, json.dumps(q.options, ensure_ascii=False),
+                 q.correct_index, q.explanation, q.source_quote, q.source_start_seconds, int(q.verified), q.quote_match,
+                 q.topic, q.bloom_level, json.dumps(q.support.model_dump(), ensure_ascii=False) if q.support else None)
+                for position, q in enumerate(response.questions, 1)
+            ],
+        )
     return set_id
 
 
@@ -163,15 +208,16 @@ def _question(row: sqlite3.Row) -> dict:
 
 
 def get_set(set_id: str) -> dict | None:
-    """Set, soruları (sırayla) ve güncel durumları; yoksa None. Biçim: schemas.SetResponse."""
+    """Set, soruları (videodaki sıraya göre) ve güncel durumları; yoksa None. Biçim: schemas.SetResponse."""
     with _connect() as conn:
-        row = conn.execute("SELECT * FROM question_sets WHERE id = ?", (set_id,)).fetchone()
+        row = conn.execute("SELECT s.*, v.title FROM question_sets s JOIN videos v ON v.video_id = s.video_id "
+                           "WHERE s.id = ?", (set_id,)).fetchone()
         if row is None:
             return None
         questions = [_question(q) for q in conn.execute(
             f"SELECT q.*, d.decision, d.reasons, d.note, d.created_at AS decided_at FROM questions q {_LATEST} "
-            "WHERE q.set_id = ? ORDER BY q.position", (set_id,))]
-    data = {name: row[name] for name in ("video_id", "duration_seconds", "created_at", "context_mode", "transcript_mode",
+            f"WHERE q.set_id = ? {_BY_SOURCE}", (set_id,))]
+    data = {name: row[name] for name in ("video_id", "title", "practice_token", "duration_seconds", "created_at", "context_mode", "transcript_mode",
                                          "prompt_version", "model", "requested_count")}
     if row["support_prompt_version"]:
         data["support_prompt_version"] = row["support_prompt_version"]
@@ -179,17 +225,18 @@ def get_set(set_id: str) -> dict | None:
             "verified_count": sum(q["verified"] for q in questions), "questions": questions}
 
 
+def _set_rows(conn: sqlite3.Connection, video_id: str | None = None) -> list[dict]:
+    where, params = ("WHERE s.video_id = ? ", (video_id,)) if video_id else ("", ())
+    return [dict(row) for row in conn.execute(
+        "SELECT s.id AS set_id, s.video_id, v.title, s.created_at, s.context_mode, s.prompt_version, s.practice_token, "
+        f"{_COUNTS} FROM question_sets s JOIN videos v ON v.video_id = s.video_id JOIN questions q ON q.set_id = s.id "
+        f"{_LATEST} {where}GROUP BY s.seq ORDER BY s.seq DESC", params)]
+
+
 def list_sets() -> list[dict]:
     """Bütün setler, yeniden eskiye; karar sayılarıyla. Biçim: schemas.SetSummary."""
     with _connect() as conn:
-        rows = conn.execute(
-            "SELECT s.id AS set_id, s.video_id, s.created_at, s.context_mode, s.prompt_version, COUNT(q.id) AS question_count, "
-            "SUM(COALESCE(d.decision, 'pending') = 'pending') AS pending_count, "
-            "SUM(COALESCE(d.decision, 'pending') = 'approved') AS approved_count, "
-            "SUM(COALESCE(d.decision, 'pending') = 'rejected') AS rejected_count "
-            f"FROM question_sets s JOIN questions q ON q.set_id = s.id {_LATEST} GROUP BY s.seq ORDER BY s.seq DESC"
-        ).fetchall()
-    return [dict(row) for row in rows]
+        return _set_rows(conn)
 
 
 def add_decision(set_id: str, question_id: str, decision: str, reasons: list[str], note: str | None) -> dict | None:
@@ -204,3 +251,92 @@ def add_decision(set_id: str, question_id: str, decision: str, reasons: list[str
     if not added:
         return None
     return {"question_id": question_id, "status": decision, "reasons": reasons, "note": note, "decided_at": created_at}
+
+
+# --- Videolar ---------------------------------------------------------------------------
+
+
+def save_summary(summary: SummaryResponse, duration_seconds: float | None) -> None:
+    topics = json.dumps([t.model_dump() for t in summary.topics], ensure_ascii=False)
+    with _transaction() as conn:
+        _ensure_video(conn, summary.video_id, duration_seconds)
+        conn.execute("UPDATE videos SET summary = ?, topics = ?, summary_model = ?, summary_at = ? WHERE video_id = ?",
+                     (summary.summary, topics, summary.model, _now(), summary.video_id))
+
+
+def save_title(video_id: str, title: str) -> None:
+    with _connect() as conn:
+        conn.execute("UPDATE videos SET title = ? WHERE video_id = ?", (title, video_id))
+
+
+def get_video(video_id: str) -> dict | None:
+    """Kayıtlı video, özeti (yoksa null) ve setleri; yoksa None. Biçim: schemas.VideoResponse."""
+    with _connect() as conn:
+        row = conn.execute("SELECT * FROM videos WHERE video_id = ?", (video_id,)).fetchone()
+        if row is None:
+            return None
+        sets = _set_rows(conn, video_id)
+    data = {name: row[name] for name in ("video_id", "title", "duration_seconds", "summary", "summary_model", "created_at")}
+    return {**data, "topics": json.loads(row["topics"] or "[]"), "sets": sets}
+
+
+def list_videos() -> list[dict]:
+    """Bütün videolar, son işleme göre (özet, set ya da karar) yeniden eskiye. Biçim: schemas.VideoSummary."""
+    with _connect() as conn:
+        latest: dict[str, dict] = {}
+        for row in _set_rows(conn):  # yeniden eskiye: her videonun ilk satırı en son setidir
+            latest.setdefault(row["video_id"], row)
+        videos = conn.execute(
+            "SELECT v.*, MAX(v.created_at, COALESCE(v.summary_at, ''), "
+            "COALESCE((SELECT MAX(created_at) FROM question_sets WHERE video_id = v.video_id), ''), "
+            "COALESCE((SELECT MAX(d.created_at) FROM decisions d JOIN questions q ON q.id = d.question_id "
+            "JOIN question_sets s ON s.id = q.set_id WHERE s.video_id = v.video_id), '')) AS last_activity "
+            "FROM videos v ORDER BY last_activity DESC, v.rowid DESC").fetchall()
+    return [{"video_id": v["video_id"], "title": v["title"], "duration_seconds": v["duration_seconds"],
+             "has_summary": v["summary"] is not None, "last_set": latest.get(v["video_id"])} for v in videos]
+
+
+# --- Öğrenci alıştırması ----------------------------------------------------------------
+
+
+class NoApprovedQuestion(Exception):
+    """Sette onaylı soru yok; alıştırma kodu üretilmez."""
+
+
+def practice_token(set_id: str) -> str | None:
+    """Setin alıştırma kodu; yoksa üretir. Set yoksa None, onaylı soru yoksa NoApprovedQuestion."""
+    with _transaction() as conn:
+        row = conn.execute("SELECT practice_token FROM question_sets WHERE id = ?", (set_id,)).fetchone()
+        if row is None:
+            return None
+        if row["practice_token"]:
+            return row["practice_token"]
+        if not conn.execute(f"SELECT 1 FROM questions q {_LATEST} WHERE q.set_id = ? AND d.decision = 'approved'",
+                            (set_id,)).fetchone():
+            raise NoApprovedQuestion
+        token = secrets.token_urlsafe(16)
+        conn.execute("UPDATE question_sets SET practice_token = ? WHERE id = ?", (token, set_id))
+    return token
+
+
+def get_practice(token: str) -> dict | None:
+    """Öğrencinin göreceği veri: yalnızca o anda onaylı sorular. Set kimliği ve karar bilgisi bilerek yok."""
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT s.id, s.video_id, v.title, COALESCE(s.duration_seconds, v.duration_seconds) AS duration_seconds "
+            "FROM question_sets s JOIN videos v ON v.video_id = s.video_id WHERE s.practice_token = ?", (token,)).fetchone()
+        if row is None:
+            return None
+        questions = conn.execute(
+            f"SELECT q.* FROM questions q {_LATEST} WHERE q.set_id = ? AND d.decision = 'approved' {_BY_SOURCE}",
+            (row["id"],)).fetchall()
+    return {
+        **{name: row[name] for name in ("video_id", "title", "duration_seconds")},
+        "questions": [
+            {**{name: q[name] for name in ("question", "correct_index", "explanation", "source_start_seconds")},
+             "options": json.loads(q["options"]),
+             # Kaynağı bulunamayan sorudaki alıntıyı model yazmıştır, videodan değildir
+             "source_quote": q["source_quote"] if q["source_start_seconds"] is not None else None}
+            for q in questions
+        ],
+    }

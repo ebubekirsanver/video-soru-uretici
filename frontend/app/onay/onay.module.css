@@ -1,176 +1,5 @@
-/* Öğretmen onayı ekranı. Kaynak: docs/tasarim/OnayVideo.dc.html ve TelOnayVideo.dc.html.
-   globals.css'teki main, h1 ve gövde renkleri burada sınıflarla geçersiz kılınır; tasarım yalnızca açık temadır. */
-.root {
-  --ink: #101418;
-  --ink-soft: #2a333a;
-  --ink-muted: #4b565e;
-  --paper: #ffffff;
-  --line: #d5dadd;
-  --field-line: #7c8890;
-  --night: #101418;
-  --night-text: #f2f4f5;
-  --night-muted: #a9b4bc;
-  --night-line: #2a333a;
-  --track: #3a454d;
-  --video: #06222f;
-  --mark: #ffd43b;
-  --approve: #0b6e47;
-  --reject: #b3261e;
-  --warning: #9a3412;
-  --focus: #4da3ff;
-
-  min-height: 100vh;
-  background: var(--paper);
-  color: var(--ink);
-  color-scheme: light;
-}
-
-.root button,
-.root textarea {
-  font-family: inherit;
-}
-
-.root button {
-  cursor: pointer;
-}
-
-.root button:disabled {
-  cursor: not-allowed;
-}
-
-.root a {
-  color: inherit;
-}
-
-.root :is(button, a, input, textarea, h1, legend):focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
-}
-
-.srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
-/* Üst menü */
-.topBar {
-  padding: 16px clamp(16px, 2.6vw, 40px);
-  background: var(--night);
-  color: var(--night-text);
-}
-
-.header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0 24px;
-  font-size: 15px;
-}
-
-.header a {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  text-decoration: none;
-}
-
-.header .brand {
-  font-weight: 700;
-}
-
-.menu {
-  display: flex;
-  gap: 4px 24px;
-}
-
-.menu a {
-  justify-content: center;
-  min-width: 44px;
-  color: var(--night-muted);
-  font-weight: 500;
-}
-
-.menu .menuActive {
-  color: var(--night-text);
-  font-weight: 700;
-  text-decoration: underline 2px;
-  text-underline-offset: 7px;
-}
-
-/* Set listesi, yükleniyor ve hata görünümü */
-.listMain {
-  max-width: 760px;
-  margin: 0 auto;
-  padding: 32px clamp(16px, 3.4vw, 40px);
-  font-size: 16px;
-}
-
-.listTitle {
-  margin: 0 0 20px;
-  font-size: 32px;
-  font-weight: 800;
-  letter-spacing: -0.015em;
-}
-
-.setList {
-  margin: 0;
-  padding: 0;
-  border-bottom: 1px solid var(--line);
-  list-style: none;
-}
-
-.setLink {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 16px;
-  padding: 14px 0;
-  border-top: 1px solid var(--line);
-  text-decoration: none;
-}
-
-.setLink:hover .setName {
-  text-decoration: underline;
-}
-
-.setName {
-  flex: 1 1 200px;
-  font-weight: 700;
-}
-
-.setMeta {
-  color: var(--ink-muted);
-}
-
-.setCounts {
-  flex-basis: 100%;
-  font-size: 15px;
-}
-
-.error {
-  padding: 12px 14px;
-  border: 1px solid var(--reject);
-  border-radius: 4px;
-  font-size: 15px;
-  line-height: 1.45;
-}
-
-.error strong {
-  color: var(--reject);
-}
-
-.error p {
-  margin: 2px 0 0;
-}
-
-.error button {
-  margin-top: 10px;
-}
-
+/* Öğretmen onayı. Kaynak: docs/tasarim/OnayVideo.dc.html ve TelOnayVideo.dc.html.
+   Renkler app/globals.css, ortak parçalar components/ui.module.css içindedir. */
 /* İki sütun */
 .review {
   display: flex;
@@ -191,78 +20,6 @@
 
 .phoneStatus {
   display: none;
-}
-
-.videoBox {
-  position: relative;
-  aspect-ratio: 16 / 9;
-  background: var(--video);
-}
-
-.player,
-.player iframe {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border: 0;
-}
-
-.player[hidden] {
-  display: none;
-}
-
-.videoFallback {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 0 10%;
-  font-size: 17px;
-  line-height: 1.4;
-  text-align: center;
-}
-
-.videoFallback p {
-  margin: 0;
-}
-
-.videoFallback a {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  font-weight: 700;
-}
-
-.quote {
-  margin: 0;
-  font-size: clamp(14px, 1.45vw, 20px);
-  font-weight: 600;
-  line-height: 1.5;
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-
-.highlight,
-.source[aria-current] .sourceText > span {
-  background: var(--mark);
-  color: var(--ink);
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
-}
-
-.highlight {
-  padding: 3px 8px;
-}
-
-.noTime {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 700;
-  line-height: 1.35;
-  text-align: center;
 }
 
 .timelineRow {
@@ -362,7 +119,13 @@
   font-size: 14px;
 }
 
-.sources {
+.dots,
+.sourcesToggle {
+  display: none;
+}
+
+.sources,
+.sourceList {
   display: flex;
   flex-direction: column;
 }
@@ -410,6 +173,10 @@
 
 .source[aria-current] .sourceText > span {
   padding: 2px 6px;
+  background: var(--mark);
+  color: var(--ink);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
 /* Soru ve karar */
@@ -550,8 +317,7 @@
   font-weight: 700;
 }
 
-.outline,
-.smallButton {
+.outline {
   border: 2px solid var(--ink);
   background: var(--paper);
   color: var(--ink);
@@ -574,19 +340,6 @@
 .buttonPair button:disabled {
   border-color: var(--line);
   background: var(--line);
-  color: var(--ink-muted);
-}
-
-.smallButton {
-  min-height: 48px;
-  padding: 0 18px;
-  border-radius: 4px;
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.smallButton:disabled {
-  border-color: var(--line);
   color: var(--ink-muted);
 }
 
@@ -727,7 +480,7 @@
     margin-inline: 18px;
   }
 
-  .videoSide > .videoBox {
+  .videoSide > .screen {
     margin-inline: 0;
   }
 
@@ -743,8 +496,69 @@
   }
 
   .statusRow,
-  .sources {
+  .sources h2,
+  .sourceList:not([data-open]),
+  .mark {
     display: none;
+  }
+
+  /* Tek satırlık gösterge: gezinme Önceki / Sonraki ve kaynak listesiyle */
+  .timeline {
+    height: 20px;
+    margin: 4px 7px 0;
+  }
+
+  .track,
+  .progress {
+    top: 8px;
+  }
+
+  .dots {
+    display: block;
+  }
+
+  .dots span {
+    position: absolute;
+    top: 5px;
+    width: 10px;
+    height: 10px;
+    margin-left: -5px;
+    background: var(--night-text);
+  }
+
+  .dots [data-status="approved"] {
+    background: var(--approve-on-night);
+  }
+
+  .dots [data-status="rejected"] {
+    background: var(--reject-on-night);
+  }
+
+  .dots [data-selected] {
+    z-index: 1;
+    top: 3px;
+    width: 14px;
+    height: 14px;
+    margin-left: -7px;
+    background: var(--mark);
+  }
+
+  .sourcesToggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    border-top: 1px solid var(--night-line);
+    background: transparent;
+    color: var(--night-text);
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  .sourcesToggle span {
+    font-size: 20px;
   }
 
   .reviewMain {
@@ -849,9 +663,56 @@
     font-size: 14px;
   }
 
-  .smallButton {
+  .decided button {
     flex-shrink: 0;
     padding: 0 16px;
     font-size: 15px;
   }
+}
+
+.support,
+.missing {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 15px;
+}
+
+/* Öğrenci bağlantısı */
+.publish {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+}
+
+.publish h2 {
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.publish p {
+  margin: 0;
+  color: var(--ink-muted);
+}
+
+.address {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  width: 100%;
+}
+
+.address input {
+  flex: 1 1 260px;
+  min-width: 0;
+  height: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--field-line);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 16px;
 }

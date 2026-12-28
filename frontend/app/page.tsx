@@ -1,13 +1,43 @@
-import HealthStatus from "./health-status";
+import AppHeader from "@/components/app-header";
+import ExampleFrame from "./example-frame";
+import styles from "./home.module.css";
 import SummaryForm from "./summary-form";
+import VideoList from "./video-list";
 
 export default function Home() {
   return (
-    <main>
-      <h1>Video Soru Üretici</h1>
-      <p className="muted">YouTube ders videolarından doğrulanabilir alıştırma soruları.</p>
-      <HealthStatus />
-      <SummaryForm />
-    </main>
+    <>
+      <section className={styles.hero} aria-label="Yeni video">
+        <AppHeader current="videos" />
+        <div className={styles.columns}>
+          <div className={styles.intro}>
+            <h1>Her sorunun cevabı videoda</h1>
+            <p>
+              Ders videosunun bağlantısını yapıştırın. Özetini, konularını ve kaynağı videoda işaretli alıştırma sorularını
+              alın.
+            </p>
+            <SummaryForm />
+          </div>
+          {/* Sabit içerik; gerçek veri sanılmasın diye "Örnek" yazar */}
+          <aside className={styles.example} aria-label="Örnek soru">
+            <p className={styles.exampleLabel}>Örnek</p>
+            <div className={styles.frame}>
+              <ExampleFrame className={styles.drawing} />
+              <p>
+                <span>Hidrotermal bacalar … okyanus tabanında yer alan benzerleridir.</span>
+              </p>
+            </div>
+            <div className={styles.exampleQuestion}>
+              <span>2:14</span>
+              <p>Hidrotermal bacalar nerede bulunur?</p>
+            </div>
+          </aside>
+        </div>
+      </section>
+      <main className={styles.videos}>
+        <h2>Videolarınız</h2>
+        <VideoList />
+      </main>
+    </>
   );
 }

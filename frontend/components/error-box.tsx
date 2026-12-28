@@ -1,4 +1,4 @@
-import styles from "./onay.module.css";
+import styles from "./ui.module.css";
 
 export default function ErrorBox({ title, detail, onRetry }: { title: string; detail: string | null; onRetry?: () => void }) {
   return (

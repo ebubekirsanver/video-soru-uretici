@@ -2,11 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { SetQuestion } from "@/lib/api";
-import { formatTimestamp, youtubeTimeUrl } from "@/lib/format";
+import ui from "@/components/ui.module.css";
+import VideoBox from "@/components/video-box";
+import { useYouTubePlayer } from "@/components/youtube-player";
+import { formatTimestamp } from "@/lib/format";
 import { STATUS_TEXT } from "@/lib/review";
 import { placeMarks, timelineDuration } from "@/lib/timeline";
 import styles from "./onay.module.css";
-import { useYouTubePlayer } from "./youtube-player";
 
 interface Props {
   videoId: string;
@@ -21,40 +23,46 @@ interface Props {
 export default function VideoPanel({ videoId, duration, questions, selected, locked, onSelect }: Props) {
   const question = questions[selected];
   const seconds = question.source_start_seconds;
-  const { hostRef, status, playing, cue, togglePlay } = useYouTubePlayer(videoId, seconds);
+  const player = useYouTubePlayer(videoId, seconds);
+  const { status, playing, hold, playFrom, togglePlay } = player;
+  const [listOpen, setListOpen] = useState(false); // yalnızca telefonda: kaynaklar kapalı başlar
+  const listButtonRef = useRef<HTMLButtonElement>(null);
+  const picked = useRef<number | null>(null); // işaret ya da satırla seçilen soru
+
+  // Önceki / Sonraki ve karar sonrası geçişte video oynamaz; zamana basıldıysa pick zaten oynatmıştır
+  useEffect(() => {
+    const byTime = picked.current === selected;
+    picked.current = null;
+    if (!byTime) hold(seconds);
+  }, [selected, seconds, hold]);
 
   const pick = (index: number) => {
-    // Seçili soruya yeniden basınca video o ana geri döner
-    if (index === selected) cue(seconds);
-    else onSelect(index);
+    const at = questions[index].source_start_seconds;
+    if (at !== null) playFrom(at);
+    if (index !== selected) {
+      if (at !== null) picked.current = index;
+      onSelect(index);
+    }
+    if (listOpen) {
+      // Liste kapanınca basılan satır kaybolur; odak listenin düğmesinde kalır
+      setListOpen(false);
+      listButtonRef.current?.focus();
+    }
   };
 
   return (
     <>
-      <div className={styles.videoBox}>
-        <div ref={hostRef} className={styles.player} hidden={status === "blocked" || status === "failed"} />
-        {(status === "blocked" || status === "failed") && (
-          <div className={styles.videoFallback} role="status">
-            <p>
-              {status === "blocked"
-                ? "Bu video burada oynatılamıyor: sahibi başka sitelerde oynatmaya izin vermemiş ya da video kaldırılmış olabilir."
-                : "Video oynatıcısı yüklenemedi."}{" "}
-              Soruları onaylamaya devam edebilirsiniz.
-            </p>
-            <a href={youtubeTimeUrl(videoId, seconds ?? 0)} target="_blank" rel="noopener noreferrer">
-              YouTube&apos;da aç{seconds !== null && ` (${formatTimestamp(seconds)})`}
-            </a>
-          </div>
-        )}
+      <div className={styles.screen}>
+        <VideoBox player={player} videoId={videoId} seconds={seconds} note="Soruları onaylamaya devam edebilirsiniz." />
       </div>
 
       {/* Tasarımdan bilinçli fark: alıntı oynatıcının üstünde değil altında (YouTube üstünün kapatılmasına izin vermiyor) */}
       {seconds !== null ? (
-        <p className={styles.quote}>
-          <span className={styles.highlight}>{question.source_quote}</span>
+        <p className={ui.quote}>
+          <span className={ui.highlight}>{question.source_quote}</span>
         </p>
       ) : (
-        <p className={styles.noTime}>Bu alıntı transkriptte birebir bulunamadı. Video belirli bir ana gidemiyor.</p>
+        <p className={ui.noTime}>Bu alıntı transkriptte birebir bulunamadı. Video belirli bir ana gidemiyor.</p>
       )}
 
       <div className={styles.timelineRow}>
@@ -80,24 +88,36 @@ export default function VideoPanel({ videoId, duration, questions, selected, loc
 
       <section className={styles.sources} aria-labelledby="sources-title">
         <h2 id="sources-title">Transkriptteki kaynaklar</h2>
-        {questions.map((q, i) => (
-          <button
-            key={q.question_id}
-            type="button"
-            className={styles.source}
-            aria-current={i === selected ? "true" : undefined}
-            aria-label={`Soru ${i + 1}, ${STATUS_TEXT[q.status]}: ${q.source_start_seconds === null ? "alıntı transkriptte bulunamadı" : `${formatTimestamp(q.source_start_seconds)}, ${q.source_quote}`}`}
-            disabled={locked}
-            onClick={() => pick(i)}
-          >
-            <span className={styles.sourceTime}>
-              {q.source_start_seconds === null ? "yok" : formatTimestamp(q.source_start_seconds)}
-            </span>
-            <span className={styles.sourceText}>
-              <span>{q.source_start_seconds === null ? `Soru ${i + 1}: alıntı transkriptte bulunamadı` : q.source_quote}</span>
-            </span>
-          </button>
-        ))}
+        <button
+          ref={listButtonRef}
+          type="button"
+          className={styles.sourcesToggle}
+          aria-expanded={listOpen}
+          onClick={() => setListOpen(!listOpen)}
+        >
+          Transkriptteki kaynaklar
+          <span aria-hidden="true">{listOpen ? "−" : "+"}</span>
+        </button>
+        <div className={styles.sourceList} data-open={listOpen || undefined}>
+          {questions.map((q, i) => (
+            <button
+              key={q.question_id}
+              type="button"
+              className={styles.source}
+              aria-current={i === selected ? "true" : undefined}
+              aria-label={`Soru ${i + 1}, ${STATUS_TEXT[q.status]}: ${q.source_start_seconds === null ? "alıntı transkriptte bulunamadı" : `${formatTimestamp(q.source_start_seconds)}, ${q.source_quote}`}`}
+              disabled={locked}
+              onClick={() => pick(i)}
+            >
+              <span className={styles.sourceTime}>
+                {q.source_start_seconds === null ? "yok" : formatTimestamp(q.source_start_seconds)}
+              </span>
+              <span className={styles.sourceText}>
+                <span>{q.source_start_seconds === null ? `Soru ${i + 1}: alıntı transkriptte bulunamadı` : q.source_quote}</span>
+              </span>
+            </button>
+          ))}
+        </div>
       </section>
     </>
   );
@@ -145,6 +165,22 @@ function Timeline({ duration, questions, selected, locked, onPick }: Omit<Props,
           </button>
         );
       })}
+      {/* Telefonda düğmelerin yerini alan gösterge; aynı bilgi kaynak listesinde olduğu için okunmaz */}
+      <div className={styles.dots} aria-hidden="true">
+        {questions.map((q, i) => {
+          const place = places[i];
+          return (
+            place && (
+              <span
+                key={q.question_id}
+                style={{ left: `${place.percent}%` }}
+                data-status={q.status}
+                data-selected={i === selected || undefined}
+              />
+            )
+          );
+        })}
+      </div>
     </div>
   );
 }

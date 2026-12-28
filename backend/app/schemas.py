@@ -216,6 +216,7 @@ RejectReason = Literal[
     "wording",  # Anlatım ya da yazım hatası
     "caption_error",  # Altyazı tanıma hatası
     "bloom_mismatch",  # Bloom düzeyi uymuyor
+    "duplicate",  # Başka bir sorunun tekrarı
     "other",  # Diğer
 ]
 
@@ -257,7 +258,7 @@ class DecisionResponse(QuestionState):
 
 class SetQuestionOut(QuestionOut, QuestionState):
     question_id: str
-    position: int = Field(description="Setteki sıra (1'den başlar)")
+    position: int = Field(description="Üretimdeki sıra (1'den başlar); yanıttaki sıra kaynak zamanına göredir")
 
 
 class SetResponse(QuestionsResponse):
@@ -265,6 +266,8 @@ class SetResponse(QuestionsResponse):
 
     set_id: str | None
     created_at: str | None
+    title: str | None = Field(description="Videonun başlığı; alınamadıysa null")
+    practice_token: str | None = Field(description="Öğrenci alıştırmasının kodu; oluşturulmadıysa null")
     duration_seconds: float | None = Field(
         description="Transkriptin bitişi (saniye). Videonun gerçek süresi olmayabilir; bilinmiyorsa null"
     )
@@ -274,6 +277,8 @@ class SetResponse(QuestionsResponse):
 class SetSummary(BaseModel):
     set_id: str
     video_id: str
+    title: str | None
+    practice_token: str | None
     created_at: str
     context_mode: Literal["full", "rag"]
     prompt_version: str
@@ -281,3 +286,56 @@ class SetSummary(BaseModel):
     pending_count: int
     approved_count: int
     rejected_count: int
+
+
+# --- Video kaydı (routers_videos.py) ---
+
+
+class VideoRequest(BaseModel):
+    url: str = Field(description="YouTube video bağlantısı")
+
+
+class VideoSummary(BaseModel):
+    video_id: str
+    title: str | None = Field(description="YouTube'daki başlık; alınamadıysa null")
+    duration_seconds: float | None = Field(description="Transkriptin bitişi (saniye); bilinmiyorsa null")
+    has_summary: bool
+    last_set: SetSummary | None = Field(description="Videonun en son soru seti; yoksa null")
+
+
+class VideoResponse(BaseModel):
+    video_id: str
+    title: str | None
+    duration_seconds: float | None
+    summary: str | None = Field(description="Kayıtlı özet; henüz çıkarılmadıysa null")
+    summary_model: str | None
+    topics: list[SummaryTopic]
+    created_at: str
+    sets: list[SetSummary] = Field(description="Videonun soru setleri, yeniden eskiye")
+
+
+# --- Öğrenci alıştırması (routers_practice.py) ---
+
+
+class PracticeLink(BaseModel):
+    practice_token: str
+
+
+class PracticeQuestion(BaseModel):
+    """Doğru cevap yanıtın içindedir: not verilmeyen bir alıştırma olduğu için kabul edildi."""
+
+    question: str
+    options: list[str]
+    correct_index: int
+    explanation: str
+    source_quote: str | None = Field(description="Videodaki alıntı; transkriptte bulunamadıysa null")
+    source_start_seconds: float | None
+
+
+class PracticeResponse(BaseModel):
+    """Öğrenciye giden veri. Set kimliği, karar ve sayı alanları eklenmemeli (tests/test_practice.py denetler)."""
+
+    video_id: str
+    title: str | None
+    duration_seconds: float | None
+    questions: list[PracticeQuestion]
