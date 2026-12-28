@@ -17,7 +17,7 @@
 | 10 · Yeniden üretim | Yapılmadı. | yapılmadı |
 | 11 · Görev kuyruğu | Yapılmadı. | yapılmadı |
 | 12 · Web arayüzü | Bağlantı formu, özet kartı ve soru kartları olan bir prototip yapıldı. | tamamlandı (prototip) |
-| 13 · Öğretmen onay ekranı | Yapılmadı. | yapılmadı |
+| 13 · Öğretmen onay ekranı | Konu + Bloom soruları saklanıyor; öğretmen onaylıyor, gerekçeyle reddediyor ya da kararı geri alıyor. Soru metnini düzenleme ve giriş sistemi yok. | kısmen |
 | 14 · İzleme ve günlükleme | Her isteğin süresi, token sayısı ve hataları kayda yazılıyor; maliyet hesabı ve kayıt görme aracı yok. | kısmen |
 | 15 · Değerlendirme | Yapılmadı. | yapılmadı |
 
@@ -1450,3 +1450,27 @@ RAG koşulunun (AS1) altyapısı kuruldu. API, istemler, soru üretimi ve fronte
   - Bir satırın etiketi eksik olan soru yalnızca o satırdan çıkar; eksik etiket varsa satırların paydaları farklı olabilir (sayısı tabloda yazar).
   - Dosyaların A ve B sırası denetlenmez.
   - Kuru çalıştırma gerçek üretimi (OpenAI bağlantısı, gömme modeli) sınamaz. Üretimden hemen önce bir kez daha yapılacak.
+
+## 2026-12-28: Soru setlerini saklama ve öğretmen onay ekranı (Aşama 13, birinci parça)
+- **Ne yapıldı (backend):**
+  - `POST /api/sets` Konu + Bloom sorularını üretir ve SQLite'a yazar; `GET /api/sets`, `GET /api/sets/{id}` okur; `POST /api/sets/{id}/questions/{soru}/decision` karar yazar (`routers_sets.py`, `services/store.py`; dosya `APP_DB`, varsayılan `backend/data/uygulama.db`, git dışında).
+  - Karar geçmişi silinmez: `decisions` tablosuna yalnızca satır eklenir, güncelleme ve silme veritabanında engellidir.
+  - Ana deneyin seçilen ve yedek videoları 409 ile reddedilir (`services/protected_videos.py`). Liste okunamazsa üretim yapılmaz (503).
+  - Veritabanı ücretli üretimden önce açılır; açılamazsa model çağrılmaz.
+- **Ne yapıldı (frontend):**
+  - Konu + Bloom seçenekleri `/api/sets`'e gider, sonucun üstünde "Onay ekranında aç" bağlantısı çıkar. Taban çizgisi `/api/questions`'ta kaldı ve saklanmaz.
+  - `/onay` (set listesi) ve `/onay/[setId]` (onay ekranı), `frontend/app/onay/`. Zaman çizgisi hesabı `lib/timeline.ts`, gerekçeler ve sıradaki soru `lib/review.ts`.
+- **Tasarımdan farklar:** alıntı oynatıcının üstünde değil altında (istenen fark). Yakın işaretler gerekirse üçüncü satıra da iner ve satır aralığı 34 yerine 44 piksel, dokunma alanları üst üste binmesin diye.
+- **Neden ayrı uç nokta:** ana deney `/api/questions`'ı kullanıyor. O uç nokta saklamadığı için deney soruları onay ekranında görünmez ve körleme bozulmaz.
+- **Nasıl doğrulandı:**
+  - `pytest` geçti (822 test, 30'u yeni, Windows), `npm test` (7 test), `npm run typecheck` ve `npm run build` geçti.
+  - Görünmez (headless) Chrome'da, geçici veritabanı ve elle yazılmış sahte sorularla, derlenmiş sürümde: liste; onay ve sonraki bekleyen soruya geçiş; gerekçesiz reddin kilitli oluşu; ret; geri alma; yenileyince kararların kalması; istek sürerken kilit; bağlantı hatasında durumun değişmemesi; oynatıcı betiği engellenince ve video oynatılamayınca yedek bağlantı; 390 ve 320 piksel genişlikte yatay taşma olmaması; koyu temada görünümün bozulmaması.
+  - Oynatıcı: soru seçilince ilgili saniyeye gitti ve kendiliğinden oynamadı; düğmeyle 0:12'den oynadı ve durdu. 5:00'teki soruda video 9 saniye içinde başlamadı (yükleniyor durumunda kaldı); nedeni araştırılmadı.
+  - "Onay ekranında aç" bağlantısı ve 409 mesajı, tarayıcıda sahte sunucu yanıtlarıyla görüldü.
+- **Denenmeyen:** gerçek üretimle (OpenAI) uçtan uca akış, gerçek telefon, ekran okuyucu, baştan sona yalnızca klavyeyle kullanım, Chrome dışındaki tarayıcılar, video gerçekten oynarken soru değiştirme.
+- **Bilinen sınırlar:**
+  - Giriş sistemi yok: adresi bilen herkes onay ekranını açıp karar verebilir. Uygulama yalnızca yerelde kullanılmalı.
+  - Soru metni düzenlenemez (yol haritasındaki "düzenle" yapılmadı).
+  - Video adı saklanmıyor; listede video kimliği görünür.
+  - Video süresi önbellekteki transkriptin son altyazısının bitişidir, videonun gerçek süresi değildir. Önbellek yoksa boş kalır ve çizgi son kaynağa göre ölçeklenir.
+  - Yazı tipi derleme sırasında Google'dan indirilir; ilk derleme internet ister.

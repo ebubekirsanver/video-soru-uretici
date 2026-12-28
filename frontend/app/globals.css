@@ -603,3 +603,13 @@ button.primary:disabled {
 .question-text.after-topic {
   margin-top: 2px;
 }
+
+/* Saklanan soruların onay ekranı bağlantısı */
+.review-link {
+  margin: 16px 0 0;
+  font-weight: 600;
+}
+
+.review-link a {
+  color: inherit;
+}

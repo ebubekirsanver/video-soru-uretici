@@ -1,12 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
+  createSet,
   describeError,
   getQuestions,
   TOPIC_QUESTIONS_TIMEOUT_MS,
   type ContextMode,
-  type QuestionsRequest,
   type QuestionsResponse,
 } from "@/lib/api";
 import QuestionCard from "./question-card";
@@ -15,7 +16,7 @@ type State =
   | { phase: "idle" }
   | { phase: "loading"; mode: GenerationMode }
   | { phase: "error"; title: string; detail: string | null }
-  | { phase: "success"; result: QuestionsResponse };
+  | { phase: "success"; result: QuestionsResponse; setId: string | null }; // setId: yalnızca saklanan sorularda
 
 /** Soru üretim biçimi. rag ve full ana deneydeki yoldur; baseline bugünkü (12d) istektir. */
 type GenerationMode = "rag" | "full" | "baseline";
@@ -135,16 +136,20 @@ export default function QuestionsSection({ url }: { url: string }) {
     try {
       // Taban çizgisinde istek 12d/12e ile birebir aynı: context_mode ve count gönderilmez.
       // prompt_version hiç gönderilmez; backend varsayılanı (questions-v3) kullanılır.
-      const request: QuestionsRequest =
-        mode === "baseline" ? { url } : { url, context_mode: mode, count: TOPIC_COUNT };
       // Destek kontrolü kapalıyken alan hiç gönderilmez
-      if (checkSupport) request.check_support = true;
-      const options =
-        mode === "baseline"
-          ? { signal: controller.signal }
-          : { signal: controller.signal, timeoutMs: TOPIC_QUESTIONS_TIMEOUT_MS };
-      const result = await getQuestions(request, options);
-      setState({ phase: "success", result });
+      const support = checkSupport ? { check_support: true } : {};
+      if (mode === "baseline") {
+        // Taban çizgisi saklanmaz, onay ekranına gitmez
+        const result = await getQuestions({ url, ...support }, { signal: controller.signal });
+        setState({ phase: "success", result, setId: null });
+      } else {
+        // Konu + Bloom soruları öğretmen onayı için saklanır (POST /api/sets)
+        const result = await createSet(
+          { url, context_mode: mode, count: TOPIC_COUNT, ...support },
+          { signal: controller.signal, timeoutMs: TOPIC_QUESTIONS_TIMEOUT_MS },
+        );
+        setState({ phase: "success", result, setId: result.set_id });
+      }
     } catch (err) {
       if (controller.signal.aborted) return;
       setState({ phase: "error", ...describeError(err) });
@@ -203,7 +208,16 @@ export default function QuestionsSection({ url }: { url: string }) {
           </div>
         )}
 
-        {state.phase === "success" && <QuestionList result={state.result} />}
+        {state.phase === "success" && (
+          <>
+            {state.setId && (
+              <p className="review-link">
+                <Link href={`/onay/${state.setId}`}>Onay ekranında aç</Link>
+              </p>
+            )}
+            <QuestionList result={state.result} />
+          </>
+        )}
       </div>
     </section>
   );

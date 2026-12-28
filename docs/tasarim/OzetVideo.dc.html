@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Özet ve soru üretimi</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FFFFFF}
+a{color:#101418}a:hover{color:#0B6E47}
+button,textarea,input{font-family:inherit}
+button{cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #4DA3FF;outline-offset:2px}
+</style>
+</helmet>
+<div style="min-height: 100vh; display: flex; flex-wrap: wrap; font-family: 'Schibsted Grotesk', system-ui, sans-serif; color: #101418; background: #FFFFFF">
+<section aria-label="Video ve soru üretimi" style="flex: 1 1 480px; min-width: 0; box-sizing: border-box; background: #101418; color: #F2F4F5; padding: 16px clamp(16px, 2.6vw, 40px) 40px; display: flex; flex-direction: column; gap: 16px">
+<header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 24px"><a href="AnaVideo.dc.html" style="min-height: 44px; display: flex; align-items: center; color: #F2F4F5; font-size: 15px; font-weight: 700; text-decoration: none">Video Soru Üretici</a><nav aria-label="Ana menü" style="display: flex; gap: 4px 24px"><a href="AnaVideo.dc.html" aria-current="page" style="min-height: 44px; display: flex; align-items: center; color: #F2F4F5; font-size: 15px; font-weight: 700; text-decoration: underline; text-underline-offset: 7px; text-decoration-thickness: 2px">Videolar</a><a href="OnayVideo.dc.html" style="min-height: 44px; display: flex; align-items: center; color: #A9B4BC; font-size: 15px; font-weight: 500; text-decoration: none; text-underline-offset: 7px; text-decoration-thickness: 2px">Onay</a><a href="AlistirmaVideo.dc.html" style="min-height: 44px; display: flex; align-items: center; color: #A9B4BC; font-size: 15px; font-weight: 500; text-decoration: none; text-underline-offset: 7px; text-decoration-thickness: 2px">Alıştırma</a></nav></header>
+<div style="position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #06222F"><svg viewBox="0 0 736 414" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Video karesi: okyanus tabanında hidrotermal bacalar" style="position: absolute; inset: 0; width: 100%; height: 100%; opacity: 1">
+<defs>
+<linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B3B4C"/><stop offset="1" stop-color="#041820"/></linearGradient>
+<filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="11"/></filter>
+</defs>
+<rect width="736" height="414" fill="url(#sea)"/>
+<g fill="#7E9AA3" opacity="0.62" filter="url(#soft)">
+<ellipse cx="258" cy="168" rx="20" ry="32"/><ellipse cx="272" cy="116" rx="34" ry="38"/><ellipse cx="300" cy="58" rx="54" ry="40"/><ellipse cx="342" cy="8" rx="78" ry="34"/>
+<ellipse cx="452" cy="212" rx="15" ry="26"/><ellipse cx="464" cy="166" rx="26" ry="32"/><ellipse cx="490" cy="112" rx="40" ry="36"/><ellipse cx="528" cy="58" rx="54" ry="34"/>
+</g>
+<path d="M0 330 C90 300 150 322 214 312 C320 296 400 326 500 310 C600 296 670 318 736 304 V414 H0Z" fill="#0A2A33"/>
+<path d="M214 350 L230 262 L238 256 L242 196 L252 190 L268 191 L274 214 L272 250 L286 268 L292 306 L312 352Z" fill="#23383D"/>
+<path d="M252 190 L268 191 L274 214 L272 250 L286 268 L292 306 L312 352 L276 352 L262 262Z" fill="#17272B"/>
+<path d="M418 352 L432 284 L440 278 L444 238 L460 238 L466 276 L476 292 L488 352Z" fill="#23383D"/>
+<path d="M460 238 L466 276 L476 292 L488 352 L462 352 L452 288Z" fill="#17272B"/>
+<path d="M0 372 C120 340 210 362 330 350 C450 338 590 366 736 344 V414 H0Z" fill="#06191F"/>
+<g stroke="#D8D2C4" stroke-width="5" stroke-linecap="round"><path d="M336 356 L332 322"/><path d="M350 356 L352 312"/><path d="M364 356 L372 326"/><path d="M180 362 L174 334"/><path d="M194 362 L196 326"/></g>
+<g stroke="#D9503F" stroke-width="7" stroke-linecap="round"><path d="M332 322 L330 312"/><path d="M352 312 L353 301"/><path d="M372 326 L375 316"/><path d="M174 334 L172 324"/><path d="M196 326 L197 315"/></g>
+</svg><button type="button" aria-label="Videoyu oynat" style="position: absolute; left: 50%; top: 50%; width: 76px; height: 76px; margin: -38px 0 0 -38px; border: 0; border-radius: 50%; background: #F2F4F5; color: #101418; display: flex; align-items: center; justify-content: center"><svg width="30" height="30" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3.5v13l11-6.5z" fill="currentColor"/></svg></button></div>
+<fieldset style="margin: 12px 0 0; padding: 0; border: 0">
+<legend style="padding: 0; margin-bottom: 10px; font-size: 24px; font-weight: 800">Soruları üretin</legend>
+<sc-for list="{{modes}}" as="m" hint-placeholder-count="3">
+<label style="display: flex; gap: 14px; align-items: flex-start; padding: 13px 0; border-top: 1px solid #2A333A; cursor: pointer">
+<input type="radio" name="bicim" checked="{{m.on}}" onChange="{{m.pick}}" style="flex: 0 0 22px; width: 22px; height: 22px; margin: 1px 0 0; accent-color: #F2F4F5">
+<span><span style="display: block; font-size: 17px; font-weight: 700">{{m.title}}</span><span style="display: block; margin-top: 2px; font-size: 15px; line-height: 1.45; color: #A9B4BC">{{m.desc}}</span></span>
+</label>
+</sc-for>
+</fieldset>
+<a href="OnayVideo.dc.html" style="height: 60px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: #0B6E47; color: #FFFFFF; font-size: 18px; font-weight: 700; text-decoration: none">6 soru üret</a>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #A9B4BC">Sorular önce sizin onayınıza gelir. Öğrenciler yalnızca onayladıklarınızı görür.</p>
+</section>
+<main style="flex: 1.15 1 480px; min-width: 0; box-sizing: border-box; padding: 28px clamp(16px, 4vw, 64px) 40px; display: flex; flex-direction: column; gap: 22px">
+<div><p style="margin: 0 0 8px; font-size: 15px; color: #4B565E">10. sınıf biyoloji, 25:13</p><h1 style="margin: 0; font-size: clamp(34px, 3.4vw, 48px); line-height: 1.08; font-weight: 800; letter-spacing: -0.025em">Kemosentez</h1></div>
+<p style="margin: 0; max-width: 36em; font-size: 19px; line-height: 1.55; color: #2A333A">[Modelin yazdığı özet burada görünür. Birkaç cümlelik, videonun ana fikrini anlatan bir paragraf.]</p>
+<div><h2 style="margin: 0 0 12px; font-size: 24px; font-weight: 800">Altı konu</h2>
+<ol style="margin: 0; padding: 0; list-style: none; border-bottom: 1px solid #D5DADD"><li style="border-top: 1px solid #D5DADD; padding: 13px 0; display: flex; gap: 20px"><button type="button" aria-label="Videoyu bu konudan aç" style="flex: 0 0 52px; min-height: 44px; padding: 0; border: 0; background: transparent; text-align: left; color: #4B565E; font-size: 16px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px">dk:sn</button><div style="min-width: 0"><h3 style="margin: 0; font-size: 18px; font-weight: 700">Kemosentez Nedir?</h3><p style="margin: 2px 0 0; font-size: 16px; line-height: 1.45; color: #4B565E">Işık enerjisi kullanılmadan besin sentezine kemosentez denir.</p></div></li><li style="border-top: 1px solid #D5DADD; padding: 13px 0; display: flex; gap: 20px"><button type="button" aria-label="Videoyu bu konudan aç" style="flex: 0 0 52px; min-height: 44px; padding: 0; border: 0; background: transparent; text-align: left; color: #4B565E; font-size: 16px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px">dk:sn</button><div style="min-width: 0"><h3 style="margin: 0; font-size: 18px; font-weight: 700">Hidrotermal Bacalar</h3><p style="margin: 2px 0 0; font-size: 16px; line-height: 1.45; color: #4B565E">Hidrotermal bacalar, okyanus tabanında sıcak su kaynaklarıdır.</p></div></li><li style="border-top: 1px solid #D5DADD; padding: 13px 0; display: flex; gap: 20px"><button type="button" aria-label="Videoyu bu konudan aç" style="flex: 0 0 52px; min-height: 44px; padding: 0; border: 0; background: transparent; text-align: left; color: #4B565E; font-size: 16px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px">dk:sn</button><div style="min-width: 0"><h3 style="margin: 0; font-size: 18px; font-weight: 700">Kemosentetik Canlılar</h3><p style="margin: 2px 0 0; font-size: 16px; line-height: 1.45; color: #4B565E">Kemosentetik canlılar, kimyasal enerjiyi kullanarak besin üretir.</p></div></li><li style="border-top: 1px solid #D5DADD; padding: 13px 0; display: flex; gap: 20px"><button type="button" aria-label="Videoyu bu konudan aç" style="flex: 0 0 52px; min-height: 44px; padding: 0; border: 0; background: transparent; text-align: left; color: #4B565E; font-size: 16px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px">dk:sn</button><div style="min-width: 0"><h3 style="margin: 0; font-size: 18px; font-weight: 700">Üretici Canlılar</h3><p style="margin: 2px 0 0; font-size: 16px; line-height: 1.45; color: #4B565E">Üretici canlılar, inorganik maddeleri kullanarak organik besin sentezler.</p></div></li><li style="border-top: 1px solid #D5DADD; padding: 13px 0; display: flex; gap: 20px"><button type="button" aria-label="Videoyu bu konudan aç" style="flex: 0 0 52px; min-height: 44px; padding: 0; border: 0; background: transparent; text-align: left; color: #4B565E; font-size: 16px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px">dk:sn</button><div style="min-width: 0"><h3 style="margin: 0; font-size: 18px; font-weight: 700">Kemosentez Ortamları</h3><p style="margin: 2px 0 0; font-size: 16px; line-height: 1.45; color: #4B565E">Kemosentetik canlılar, ekstrem çevre koşullarında yaşayabilirler.</p></div></li><li style="border-top: 1px solid #D5DADD; padding: 13px 0; display: flex; gap: 20px"><button type="button" aria-label="Videoyu bu konudan aç" style="flex: 0 0 52px; min-height: 44px; padding: 0; border: 0; background: transparent; text-align: left; color: #4B565E; font-size: 16px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px">dk:sn</button><div style="min-width: 0"><h3 style="margin: 0; font-size: 18px; font-weight: 700">Fotosentez ve Kemosentez Farkları</h3><p style="margin: 2px 0 0; font-size: 16px; line-height: 1.45; color: #4B565E">Fotosentezde ışık enerjisi kullanılırken, kemosentezde kimyasal enerji kullanılır.</p></div></li></ol></div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { mode: 0 }; }
+  renderVals() {
+    const M = [
+      ['Konulara göre, ilgili bölümlerden', 'Her soru için transkriptin yalnızca ilgili bölümleri kullanılır (RAG).'],
+      ['Konulara göre, bütün videodan', 'Her soru için transkriptin tamamı kullanılır.'],
+      ['Konu seçmeden', 'Bloom düzeyi ve konu belirlenmeden, doğrudan transkriptten üretilir (taban çizgisi).'],
+    ];
+    return { modes: M.map(([title, desc], i) => ({ title, desc, on: this.state.mode === i, pick: () => this.setState({ mode: i }) })) };
+  }
+}
+</script>
+</body>
+</html>

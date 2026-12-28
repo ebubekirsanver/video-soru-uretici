@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     # RAG (Aşama 7a): gömme modeli ve kalıcı ChromaDB dizini (varsayılan backend/chroma, git dışında)
     embedding_model: str = "BAAI/bge-m3"
     chroma_dir: Path = BACKEND_DIR / "chroma"
+    # Soru setleri ve öğretmen kararları (Aşama 13): SQLite dosyası, git dışında
+    app_db: Path = BACKEND_DIR / "data" / "uygulama.db"
 
     @property
     def transcript_language_list(self) -> list[str]:

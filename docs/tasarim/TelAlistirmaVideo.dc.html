@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Öğrenci alıştırması, telefon</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FFFFFF}
+a{color:#101418}a:hover{color:#0B6E47}
+button,textarea,input{font-family:inherit}
+button{cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #4DA3FF;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; font-family: 'Schibsted Grotesk', system-ui, sans-serif; color: #101418; background: #FFFFFF">
+<header style="background: #101418; color: #F2F4F5; padding: 14px 18px 16px; display: flex; flex-direction: column; gap: 12px"><div style="display: flex; justify-content: space-between; font-size: 15px"><span style="font-weight: 700">Kemosentez</span><sc-if value="{{active}}" hint-placeholder-val="{{true}}"><span>Soru {{n}} / {{total}}</span></sc-if></div><div aria-hidden="true" style="display: flex; gap: 6px"><sc-for list="{{steps}}" as="s" hint-placeholder-count="4"><span style="flex: 1 1 0; height: 6px; background: {{s.bg}}"></span></sc-for></div></header>
+<main style="flex: 1 1 0; min-height: 0; overflow: auto">
+<sc-if value="{{active}}" hint-placeholder-val="{{true}}">
+<div style="padding: 22px 18px; display: flex; flex-direction: column; gap: 20px">
+<h1 style="margin: 0; font-size: {{q.size}}; line-height: 1.18; font-weight: 800; letter-spacing: -0.02em; text-wrap: pretty">{{q.question}}</h1>
+<div role="group" aria-label="Seçenekler" style="border-bottom: 1px solid #D5DADD">
+<sc-for list="{{opts}}" as="o" hint-placeholder-count="4">
+<button type="button" onClick="{{o.pick}}" aria-pressed="{{o.current}}" style="box-sizing: border-box; width: 100%; min-height: 56px; text-align: left; border: 0; border-top: 1px solid {{o.line}}; background: {{o.bg}}; color: {{o.fg}}; padding: 15px 12px; display: flex; align-items: baseline; gap: 14px; font-size: 18px; line-height: 1.35; font-weight: {{o.weight}}">
+<span style="flex: 0 0 18px; font-weight: 800">{{o.letter}}</span><span style="flex: 1 1 0; min-width: 0">{{o.text}}</span><span style="font-size: 14px; white-space: nowrap">{{o.tag}}</span>
+</button>
+</sc-for>
+</div>
+<sc-if value="{{answered}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div aria-live="polite"><p style="margin: 0 0 4px; font-size: 21px; font-weight: 800; color: {{verdictColor}}">{{verdict}}</p><p style="margin: 0; font-size: 16px; line-height: 1.5; color: #2A333A">{{q.explanation}}</p></div>
+<div style="background: #101418"><div style="position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #06222F"><svg viewBox="0 0 736 414" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Video karesi: okyanus tabanında hidrotermal bacalar" style="position: absolute; inset: 0; width: 100%; height: 100%; opacity: 1">
+<defs>
+<linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B3B4C"/><stop offset="1" stop-color="#041820"/></linearGradient>
+<filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="11"/></filter>
+</defs>
+<rect width="736" height="414" fill="url(#sea)"/>
+<g fill="#7E9AA3" opacity="0.62" filter="url(#soft)">
+<ellipse cx="258" cy="168" rx="20" ry="32"/><ellipse cx="272" cy="116" rx="34" ry="38"/><ellipse cx="300" cy="58" rx="54" ry="40"/><ellipse cx="342" cy="8" rx="78" ry="34"/>
+<ellipse cx="452" cy="212" rx="15" ry="26"/><ellipse cx="464" cy="166" rx="26" ry="32"/><ellipse cx="490" cy="112" rx="40" ry="36"/><ellipse cx="528" cy="58" rx="54" ry="34"/>
+</g>
+<path d="M0 330 C90 300 150 322 214 312 C320 296 400 326 500 310 C600 296 670 318 736 304 V414 H0Z" fill="#0A2A33"/>
+<path d="M214 350 L230 262 L238 256 L242 196 L252 190 L268 191 L274 214 L272 250 L286 268 L292 306 L312 352Z" fill="#23383D"/>
+<path d="M252 190 L268 191 L274 214 L272 250 L286 268 L292 306 L312 352 L276 352 L262 262Z" fill="#17272B"/>
+<path d="M418 352 L432 284 L440 278 L444 238 L460 238 L466 276 L476 292 L488 352Z" fill="#23383D"/>
+<path d="M460 238 L466 276 L476 292 L488 352 L462 352 L452 288Z" fill="#17272B"/>
+<path d="M0 372 C120 340 210 362 330 350 C450 338 590 366 736 344 V414 H0Z" fill="#06191F"/>
+<g stroke="#D8D2C4" stroke-width="5" stroke-linecap="round"><path d="M336 356 L332 322"/><path d="M350 356 L352 312"/><path d="M364 356 L372 326"/><path d="M180 362 L174 334"/><path d="M194 362 L196 326"/></g>
+<g stroke="#D9503F" stroke-width="7" stroke-linecap="round"><path d="M332 322 L330 312"/><path d="M352 312 L353 301"/><path d="M372 326 L375 316"/><path d="M174 334 L172 324"/><path d="M196 326 L197 315"/></g>
+</svg></div>
+<div style="padding: 14px; display: flex; flex-direction: column; gap: 12px"><p style="margin: 0; font-size: 15px; line-height: 1.6; font-weight: 600"><span style="background: #FFD43B; color: #101418; padding: 3px 8px; box-decoration-break: clone; -webkit-box-decoration-break: clone">{{q.quote}}</span></p>
+<button type="button" style="min-height: 48px; border: 0; border-radius: 4px; background: #F2F4F5; color: #101418; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 16px; font-weight: 700"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3.5v13l11-6.5z" fill="currentColor"/></svg>Bu anı izle, {{q.clock}}</button></div></div>
+</div>
+</sc-if>
+</div>
+</sc-if>
+<sc-if value="{{done}}" hint-placeholder-val="{{false}}">
+<div style="padding: 28px 18px; display: flex; flex-direction: column; gap: 26px"><h1 style="margin: 0; font-size: 42px; line-height: 1.05; font-weight: 800; letter-spacing: -0.025em">{{total}} sorudan {{score}} doğru</h1><sc-if value="{{hasWrong}}" hint-placeholder-val="{{true}}"><div><h2 style="margin: 0 0 10px; font-size: 20px; font-weight: 800">Videoda tekrar bakın</h2>
+<ul style="margin: 0; padding: 0; list-style: none; border-bottom: 1px solid #D5DADD"><sc-for list="{{wrong}}" as="x" hint-placeholder-count="2"><li style="border-top: 1px solid #D5DADD; display: flex; gap: 18px; align-items: baseline; padding: 8px 0"><button type="button" aria-label="{{x.label}}" style="flex: 0 0 60px; min-height: 44px; padding: 0; border: 0; background: transparent; text-align: left; font-size: 17px; font-weight: 800; color: #101418; text-decoration: underline; text-underline-offset: 4px">{{x.clock}}</button><span style="font-size: 17px; line-height: 1.4">{{x.question}}</span></li></sc-for></ul></div></sc-if>
+<sc-if value="{{allRight}}" hint-placeholder-val="{{false}}"><p style="margin: 0; font-size: 18px; line-height: 1.5">Bütün soruları doğru cevapladınız.</p></sc-if></div>
+</sc-if>
+</main>
+<sc-if value="{{answered}}" hint-placeholder-val="{{false}}"><div style="padding: 12px 18px 20px; border-top: 1px solid #D5DADD"><button type="button" onClick="{{next}}" style="width: 100%; height: 56px; border: 0; border-radius: 4px; background: #101418; color: #FFFFFF; font-size: 18px; font-weight: 700">{{nextText}}</button></div></sc-if>
+<sc-if value="{{done}}" hint-placeholder-val="{{false}}"><div style="padding: 12px 18px 20px; border-top: 1px solid #D5DADD"><button type="button" onClick="{{restart}}" style="width: 100%; height: 56px; border: 0; border-radius: 4px; background: #101418; color: #FFFFFF; font-size: 18px; font-weight: 700">Baştan çöz</button></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { i: 0, ans: {} }; }
+  renderVals() {
+    const ALL = [
+      { sec: 134, clock: '2:14', bloom: 'Hatırlama', topic: 'Hidrotermal Bacalar', question: 'Hidrotermal bacalar nerede bulunur?', options: ['Nehirlerde', 'Göllerde', 'Kıyılarda', 'Okyanus tabanında'], key: 3, quote: 'Hidrotermal bacalar su ve gaz fışkırtan sıcak su kaynaklarının okyanus tabanında yer alan benzerleridir.', explanation: 'Hidrotermal bacalar, okyanus tabanında yer alan sıcak su kaynaklarıdır.' },
+      { sec: 340, clock: '5:40', bloom: 'Değerlendirme', topic: 'Kemosentetik Canlılar', question: 'Kemosentetik canlılar hakkında aşağıdaki ifadelerden hangisi doğrudur?', options: ['Kemosentetik canlılar, fotosentez yapabilen canlılardır.', 'Kemosentetik canlılar, besin üretimi için ışık enerjisine ihtiyaç duyarlar.', 'Kemosentetik canlılar, inorganik maddeleri oksitleyerek enerji üretirler.', 'Kemosentetik canlılar, yalnızca okyanus yüzeyinde yaşarlar.'], key: 2, quote: 'Kemosentetik canlılar da kimyasal enerjiyi kullanarak bir besin üretimini gerçekleştirdiği için o zaman kesinlikle biz şunu dememiz lazım.', explanation: 'Kemosentetik canlılar, inorganik maddeleri oksitleyerek enerji ürettikleri için bu ifade doğrudur.' },
+      { sec: 390, clock: '6:30', bloom: 'Yaratma', topic: 'Üretici Canlılar', question: 'Bir grup öğrenci, okyanus derinliklerinde yaşayan kemosentetik canlıların besin üretim mekanizmasını açıklamak için bir proje hazırlıyor. Aşağıdaki açıklamalardan hangisi bu proje için en uygun olanıdır?', options: ['Kemosentetik canlılar, ışık enerjisini kullanarak besin üretirler.', 'Kemosentetik canlılar, inorganik maddeleri oksitleyerek enerji üretirler.', 'Kemosentetik canlılar, klorofil pigmenti kullanarak besin sentezlerler.', 'Kemosentetik canlılar, yalnızca karasal ortamlarda besin üretirler.'], key: 1, quote: 'Kemosentetik canlılar inorganik maddeleri oksitlerler ve bunun sonucunda enerji açığa çıkartırlar.', explanation: 'Doğru cevap, kemosentetik canlıların besin üretiminde inorganik maddeleri oksitleyerek enerji ürettiklerini belirtmektedir.' },
+      { sec: 717, clock: '11:57', bloom: 'Uygulama', topic: 'Kemosentez Nedir?', question: 'Kemosentez sürecinde inorganik maddelerin oksitlenmesi sonucunda hangi tür enerji açığa çıkar?', options: ['Işık enerjisi', 'Kimyasal enerji', 'Termal enerji', 'Mekanik enerji'], key: 1, quote: 'inorganik madde oksitleniyor ve bunun sonucunda bir enerji açığa çıkarılıyordu.', explanation: 'Kemosentezde inorganik maddelerin oksitlenmesi kimyasal enerji üretir ve bu enerji besin sentezinde kullanılır.' },
+      { sec: 1080, clock: '18:00', bloom: 'Çözümleme', topic: 'Fotosentez ve Kemosentez Farkları', question: 'Fotosentez ve kemosentez arasındaki temel fark nedir?', options: ['Fotosentezde enerji kaynağı güneş ışığıdır, kemosentezde kimyasal enerji kullanılır.', 'Kemosentezde klorofil pigmenti kullanılır, fotosentezde kullanılmaz.', 'Kemosentezde oksijen üretilir, fotosentezde üretilmez.', 'Fotosentezde kimyasal enerji kullanılır, kemosentezde ışık enerjisi kullanılır.'], key: 0, quote: 'Fotosentezde enerji kaynağı neydi? Güneş ışığıydı genel ifadeyle. Ya da bunun yerine ışık enerjisi denilebilir. Kimyasal enerji kemosentezde kullanılıyordu.', explanation: 'Doğru cevap, fotosentezde enerji kaynağının güneş ışığı olduğu, kemosentezde ise kimyasal enerji kullanıldığı bilgisini yansıtır.' },
+      { sec: null, clock: '', bloom: 'Anlama', topic: 'Kemosentez Ortamları', question: 'Kemosentetik canlıların yaşadığı ortamlar arasında hangisi bulunmamaktadır?', options: ['Ormanlık alanlar', 'Okyanus derinlikleri', 'Lağım çamuru', 'Çöplükler'], key: 0, quote: 'Kemosentetik canlılara da kemosentetik canlılar adını veriyoruz. Bu canlıların yaşadığı ortamları konuşacak olursak... Okyanusların derinlikleri, derin deniz dipleri, çöplükler, lağımlar...', explanation: 'Ormanlık alanlar kemosentetik canlıların yaşadığı bir ortam değildir; bu canlılar daha zorlu koşullarda yaşamaktadır.' },
+    ];
+    const Q = [ALL[0], ALL[1], ALL[2], ALL[4]];
+    const { i, ans } = this.state;
+    const done = i >= Q.length;
+    const q = Q[Math.min(i, Q.length - 1)];
+    const p = done ? undefined : ans[i];
+    const answered = p !== undefined;
+    const right = answered && p === q.key;
+    const score = Q.filter((x, k) => ans[k] === x.key).length;
+    const wrong = Q.map((x, k) => ({ ...x, k })).filter((x) => ans[x.k] !== x.key);
+    return {
+      done, active: !done, answered, idle: !answered && !done, showQuote: answered,
+      n: Math.min(i + 1, Q.length), total: Q.length,
+      frameOpacity: answered ? 1 : 0.28,
+      steps: Q.map((x, k) => ({ bg: k in ans ? (ans[k] === x.key ? '#2FB57C' : '#F0685C') : k === i ? '#F2F4F5' : '#3A454D' })),
+      q: { ...q, size: q.question.length > 130 ? '21px' : q.question.length > 60 ? '26px' : '34px', at: `${(q.sec / 1513) * 100}%` },
+      opts: q.options.map((text, k) => {
+        const key = answered && k === q.key, bad = answered && k === p && !right;
+        return { text, letter: 'ABCD'[k], bg: key ? '#0B6E47' : bad ? '#B3261E' : 'transparent', fg: key || bad ? '#FFFFFF' : answered ? '#4B565E' : '#101418',
+          line: key ? '#0B6E47' : bad ? '#B3261E' : '#D5DADD', weight: key || bad ? 700 : 500, tag: key ? (right ? 'Doğru' : 'Doğru cevap') : bad ? 'Cevabınız' : '',
+          current: k === p ? 'true' : 'false', pick: () => { if (!answered) this.setState({ ans: { ...ans, [i]: k } }); } };
+      }),
+      verdict: right ? 'Doğru bildiniz' : 'Bu sefer olmadı', verdictColor: right ? '#0B6E47' : '#B3261E',
+      nextText: i === Q.length - 1 ? 'Sonucu gör' : 'Sonraki soru',
+      next: () => this.setState({ i: i + 1 }),
+      restart: () => this.setState({ i: 0, ans: {} }),
+      score, hasWrong: wrong.length > 0, allRight: wrong.length === 0,
+      wrong: wrong.map((x) => ({ clock: x.clock, question: x.question, label: `Videoyu ${x.clock} anından aç` })),
+    };
+  }
+}
+</script>
+</body>
+</html>

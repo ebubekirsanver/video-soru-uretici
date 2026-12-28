@@ -144,7 +144,7 @@ Danışmanın Hafta-1 geri bildiriminden sonra literatür değerlendirmesi yenid
 | 10 · Yeniden üretim döngüsü | belirtilmedi (en çok 1–2 tur) | planda haftası yok | yapılmadı |
 | 11 · Asenkron görev kuyruğu | belirtilmedi | planda haftası yok | yapılmadı |
 | 12 · Web arayüzü | belirtilmedi | planda haftası yok | prototip tamamlandı (12a-12e); 12f yapıldı, tarayıcıda denendi (2026-11-17, kullanıcı) |
-| 13 · Öğretmen onay ekranı | belirtilmedi | Bahar 1–2 | yapılmadı |
+| 13 · Öğretmen onay ekranı | belirtilmedi | Bahar 1–2 | kısmen (2026-12-28: soru setlerini saklama, onaylama, gerekçeyle reddetme, kararı geri alma; soru metnini düzenleme yapılmadı) |
 | 14 · İzleme ve günlükleme | belirtilmedi | planda haftası yok | kısmen (kayıt tarafı tamam) |
 | 15 · Değerlendirme | ana | Bahar 3–10 | yapılmadı |
 

@@ -56,10 +56,11 @@ cd frontend
 npm install
 npm run dev                       # http://localhost:3000 (backend ayrıca çalışmalı)
 npm run typecheck
+npm test                          # lib/*.test.mjs, Node'un kendi test aracı
 ```
 
 ## Şu anki durum
-**Backend (Aşama 0, 1, 2, 5, 6 tamamlandı):** iskelet, FastAPI, `POST /api/transcript`, LLM soyut katmanı (`services/llm.py`), ham/temiz transkript seçimi, `POST /api/summary` ve RAG'siz taban çizgisi olarak `POST /api/questions` (istem `questions-v1`; yapı denetimi, alıntı doğrulaması `services/quotes.py`, tekrar ayıklama, sabit tohumlu seçenek karıştırma; seçeneklerin tamamı aynı birimle sayı ya da yılsa karıştırılmaz, küçükten büyüğe sıralanır). Aşama 3 (Whisper yedeği, WER) ve Aşama 4 (bölümleme) ertelendi; ~30 sn'lik bloklama (`services/chunking.py`) Aşama 4'te yeniden kullanılacak. Özet konu zamanlarında blok etiketi kontrolü var (`start_verified`: modelin verdiği değer isteme verilen blok etiketlerinden biri mi; değer değiştirilmez); konunun videoda gerçekten o anda başladığı doğrulanmıyor. Testler: `pytest` → 792 test.
+**Backend (Aşama 0, 1, 2, 5, 6 tamamlandı):** iskelet, FastAPI, `POST /api/transcript`, LLM soyut katmanı (`services/llm.py`), ham/temiz transkript seçimi, `POST /api/summary` ve RAG'siz taban çizgisi olarak `POST /api/questions` (istem `questions-v1`; yapı denetimi, alıntı doğrulaması `services/quotes.py`, tekrar ayıklama, sabit tohumlu seçenek karıştırma; seçeneklerin tamamı aynı birimle sayı ya da yılsa karıştırılmaz, küçükten büyüğe sıralanır). Aşama 3 (Whisper yedeği, WER) ve Aşama 4 (bölümleme) ertelendi; ~30 sn'lik bloklama (`services/chunking.py`) Aşama 4'te yeniden kullanılacak. Özet konu zamanlarında blok etiketi kontrolü var (`start_verified`: modelin verdiği değer isteme verilen blok etiketlerinden biri mi; değer değiştirilmez); konunun videoda gerçekten o anda başladığı doğrulanmıyor. Testler: `pytest` → 822 test.
 
 **Aşama 7a (RAG altyapısı): kısmen.** Sabit boyutlu parçalar (`services/chunking.py`, `fixed-150-30`), BGE-M3 gömme katmanı (`services/embeddings.py`), ChromaDB dizini ve erişim (`services/retrieval.py`); soru üretimine 7b'de bağlandı.
 
@@ -89,6 +90,11 @@ npm run typecheck
 - 12e: "Soruları üret" yanında varsayılan kapalı onay kutusu; işaretliyse istek `check_support: true` ile gider. Kartta model değerlendirmesi yalnızca şık seçildikten sonra, alıntının altında, renk + simge + metinle gösterilir; "kontrol edilmedi" ve "kontrol edilemedi" ayrı mesajlar. Kontrol kapalıyken görünüm 12d ile aynı. Tarayıcıda kısmen doğrulandı.
 - 12f (2026-11-17): "Soruları üret" yanında üretim biçimi seçimi: Konu + Bloom, RAG (varsayılan; `context_mode: "rag"`, `count: 6`), Konu + Bloom, tam transkript (`context_mode: "full"`, `count: 6`) ve taban çizgisi (12d isteği). `prompt_version` gönderilmez (backend varsayılanı `questions-v3`). Kartta "Bloom: <düzey>" etiketi (hedef düzey) ve konunun başlık kısmı; sonuçta koşul · istem sürümü, "6 konudan N'i için soru üretildi" ve soru üretilmeyen konu notu. Bu istekte zaman aşımı 300 sn. Taban çizgisi görünümü değişmedi. `npm run typecheck` geçti; gerçek istekle ve tarayıcıda denenmedi.
 
+**Aşama 13 (öğretmen onay ekranı): kısmen (2026-12-28).** Konu + Bloom soruları `POST /api/sets` ile üretilip SQLite'a yazılır (`services/store.py`, ayar `APP_DB`, varsayılan `backend/data/uygulama.db`, git dışında). `GET /api/sets`, `GET /api/sets/{id}`, `POST /api/sets/{id}/questions/{soru}/decision` (`routers_sets.py`). `decisions` tablosuna yalnızca satır eklenir; geri alma da yeni satırdır.
+- **`/api/sets` neden `/api/questions`'tan ayrı:** ana deney betiği `/api/questions`'ı kullanır; o uç nokta saklamaz ve davranışı değişmez. Böylece deney soruları onay ekranına düşmez, körleme bozulmaz. Aynı nedenle `/api/sets`, seçilen ve yedek deney videolarını 409 ile reddeder (`services/protected_videos.py`, `secim.json`'dan okur).
+- Ekran: `/onay` (liste) ve `/onay/[setId]`, `frontend/app/onay/`; tasarım kaynağı `docs/tasarim/`. Video YouTube IFrame Player API ile (youtube-nocookie.com); alıntı oynatıcının altında.
+- Yok: soru metnini düzenleme, giriş sistemi (adresi bilen herkes ekranı açabilir; uygulama yalnızca yerelde), öğrenci alıştırması. Gerçek üretimle denenmedi.
+
 **Aşama 9 (otomatik doğrulama): kısmen.** Alıntı-cevap destek kontrolü ve kodla kontrol edilen soru yazım kuralları yapıldı. Destek kontrolü: `services/support_check.py`, istem `support-v1`. `check_support: true` iken alıntısı transkriptte bulunan her soru için ayrı bir model çağrısıyla alıntının doğru cevabı destekleyip desteklemediği sorulur (`destekliyor` / `kısmen` / `desteklemiyor`; kodun verdiği `kontrol edilmedi` / `kontrol edilemedi`). Varsayılan kapalı. **Bu bir model değerlendirmesidir, kesin doğru değildir.**
 - Üç deneme yapıldı (`docs/bulgular/asama-9-destek-kontrolu-1/2/3.md`); elle etiketler her seferinde model çağrısından önce commit'lendi, model tek çalıştırmayla etiketledi. Birleşik: sayıma giren 31 soruda 21 eşleşme. İsabet iddiası yok: tek etiketleyen, sorular bağımsız değil, tek çalıştırma.
 - Soru yazım kuralları (2026-10-20, `services/writing_check.py`, `writing-rules-v1`, `docs/soru-yazim-hatalari.md`): Moore vd. (2023) 19 maddelik listesinin 11 maddesi (3, 4, 6, 9, 10, 11, 12, 14, 16, 17, 19) kodla kontrol ediliyor. Kurallar yalnızca işaretler; soru atılmaz, API yanıtı değişmez. Sonuç kayıtta `writing_check` alanında, `record_version` 5. Kurallar mevcut sorular üzerinde çalıştırılmadı, isabet ölçülmedi. 1, 2, 5, 8, 13, 18 model gerektiriyor; 7 ve 15 için Türkçede güvenilir kural bulunamadı.
@@ -99,7 +105,7 @@ npm run typecheck
 
 **Genelleme denemesi 1 yapıldı** (2026-10-17, `docs/bulgular/genelleme-denemesi-1.md`): 4 yeni video (matematik, edebiyat, python, ingilizce), 20 soru, 18'inin alıntısı transkriptte bulundu. İngilizce transkriptte "used to" 0, "yüz" 25 kez geçiyor; Python transkriptinde "guido One rossum", "mat plot lip" gibi yazımlar var. Soru kalitesi ve özet doğruluğu ölçülmedi.
 
-**Yapılmayanlar:** Aşama 10, 11, 13 ve 15; Aşama 3 ertelendi; Aşama 4, 7, 8, 9 ve 14'ün eksik kısımları (yukarıda); konunun videoda gerçekten o anda başladığı doğrulanmıyor. Sıradaki işler iş-zaman planında (`docs/yol-haritasi.md`, Plan güncellemesi); kullanıcı seçer.
+**Yapılmayanlar:** Aşama 10, 11 ve 15; Aşama 3 ertelendi; Aşama 4, 7, 8, 9, 13 ve 14'ün eksik kısımları (yukarıda); konunun videoda gerçekten o anda başladığı doğrulanmıyor. Sıradaki işler iş-zaman planında (`docs/yol-haritasi.md`, Plan güncellemesi); kullanıcı seçer.
 
 Windows notu: `python` komutu PATH'te değil; sanal ortam `backend\.venv` (`py -3.12 -m venv .venv` ile kuruldu), komutlar `.\.venv\Scripts\python.exe -m pytest` biçiminde çalıştırılır.
 

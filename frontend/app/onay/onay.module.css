@@ -1,0 +1,857 @@
+/* Öğretmen onayı ekranı. Kaynak: docs/tasarim/OnayVideo.dc.html ve TelOnayVideo.dc.html.
+   globals.css'teki main, h1 ve gövde renkleri burada sınıflarla geçersiz kılınır; tasarım yalnızca açık temadır. */
+.root {
+  --ink: #101418;
+  --ink-soft: #2a333a;
+  --ink-muted: #4b565e;
+  --paper: #ffffff;
+  --line: #d5dadd;
+  --field-line: #7c8890;
+  --night: #101418;
+  --night-text: #f2f4f5;
+  --night-muted: #a9b4bc;
+  --night-line: #2a333a;
+  --track: #3a454d;
+  --video: #06222f;
+  --mark: #ffd43b;
+  --approve: #0b6e47;
+  --reject: #b3261e;
+  --warning: #9a3412;
+  --focus: #4da3ff;
+
+  min-height: 100vh;
+  background: var(--paper);
+  color: var(--ink);
+  color-scheme: light;
+}
+
+.root button,
+.root textarea {
+  font-family: inherit;
+}
+
+.root button {
+  cursor: pointer;
+}
+
+.root button:disabled {
+  cursor: not-allowed;
+}
+
+.root a {
+  color: inherit;
+}
+
+.root :is(button, a, input, textarea, h1, legend):focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Üst menü */
+.topBar {
+  padding: 16px clamp(16px, 2.6vw, 40px);
+  background: var(--night);
+  color: var(--night-text);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 24px;
+  font-size: 15px;
+}
+
+.header a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+}
+
+.header .brand {
+  font-weight: 700;
+}
+
+.menu {
+  display: flex;
+  gap: 4px 24px;
+}
+
+.menu a {
+  justify-content: center;
+  min-width: 44px;
+  color: var(--night-muted);
+  font-weight: 500;
+}
+
+.menu .menuActive {
+  color: var(--night-text);
+  font-weight: 700;
+  text-decoration: underline 2px;
+  text-underline-offset: 7px;
+}
+
+/* Set listesi, yükleniyor ve hata görünümü */
+.listMain {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 32px clamp(16px, 3.4vw, 40px);
+  font-size: 16px;
+}
+
+.listTitle {
+  margin: 0 0 20px;
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+}
+
+.setList {
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+  list-style: none;
+}
+
+.setLink {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  text-decoration: none;
+}
+
+.setLink:hover .setName {
+  text-decoration: underline;
+}
+
+.setName {
+  flex: 1 1 200px;
+  font-weight: 700;
+}
+
+.setMeta {
+  color: var(--ink-muted);
+}
+
+.setCounts {
+  flex-basis: 100%;
+  font-size: 15px;
+}
+
+.error {
+  padding: 12px 14px;
+  border: 1px solid var(--reject);
+  border-radius: 4px;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.error strong {
+  color: var(--reject);
+}
+
+.error p {
+  margin: 2px 0 0;
+}
+
+.error button {
+  margin-top: 10px;
+}
+
+/* İki sütun */
+.review {
+  display: flex;
+  flex-wrap: wrap;
+  min-height: 100vh;
+}
+
+.videoSide {
+  display: flex;
+  flex: 1.25 1 620px;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 16px clamp(16px, 2.6vw, 40px) 32px;
+  background: var(--night);
+  color: var(--night-text);
+}
+
+.phoneStatus {
+  display: none;
+}
+
+.videoBox {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: var(--video);
+}
+
+.player,
+.player iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.player[hidden] {
+  display: none;
+}
+
+.videoFallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 10%;
+  font-size: 17px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.videoFallback p {
+  margin: 0;
+}
+
+.videoFallback a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+}
+
+.quote {
+  margin: 0;
+  font-size: clamp(14px, 1.45vw, 20px);
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.highlight,
+.source[aria-current] .sourceText > span {
+  background: var(--mark);
+  color: var(--ink);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.highlight {
+  padding: 3px 8px;
+}
+
+.noTime {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+}
+
+.timelineRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+}
+
+.play {
+  display: flex;
+  flex: 0 0 48px;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--night-text);
+  color: var(--ink);
+}
+
+.play:disabled {
+  opacity: 0.45;
+}
+
+.timelineColumn {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* Yanlardaki 22 piksel: en baştaki ve en sondaki işaret taşmasın */
+.timeline {
+  position: relative;
+  height: calc(4px + var(--rows) * 44px);
+  margin: 0 22px 4px;
+}
+
+.track,
+.progress {
+  position: absolute;
+  top: 22px;
+  left: 0;
+  height: 4px;
+}
+
+.track {
+  right: 0;
+  background: var(--track);
+}
+
+.progress {
+  background: var(--mark);
+}
+
+.mark {
+  position: absolute;
+  top: calc(2px + var(--row) * 44px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-left: -22px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.mark span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  background: var(--night-text);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.mark[data-status="approved"] span {
+  background: var(--approve);
+  color: var(--paper);
+}
+
+.mark[data-status="rejected"] span {
+  background: var(--reject);
+  color: var(--paper);
+}
+
+.mark[aria-current] span {
+  background: var(--mark);
+  color: var(--ink);
+}
+
+.clock {
+  color: var(--night-muted);
+  font-size: 14px;
+}
+
+.sources {
+  display: flex;
+  flex-direction: column;
+}
+
+.sources h2 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.source {
+  display: flex;
+  gap: 18px;
+  min-height: 44px;
+  padding: 10px 0;
+  border: 0;
+  border-top: 1px solid var(--night-line);
+  background: transparent;
+  color: var(--night-muted);
+  font-size: 15px;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.source[aria-current] {
+  color: var(--night-text);
+}
+
+.sourceTime {
+  flex: 0 0 52px;
+  font-weight: 700;
+}
+
+.sourceText {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.source[aria-current] .sourceText {
+  white-space: normal;
+}
+
+.source[aria-current] .sourceText > span {
+  padding: 2px 6px;
+}
+
+/* Soru ve karar */
+.reviewMain {
+  display: flex;
+  flex: 1 1 480px;
+  flex-direction: column;
+  gap: 26px;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  padding: 24px clamp(16px, 3.4vw, 56px) 32px;
+}
+
+.statusRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  min-height: 44px;
+  font-size: 15px;
+}
+
+.statusRow span {
+  color: var(--ink-muted);
+}
+
+.reading {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  overflow-wrap: anywhere;
+}
+
+.questionHead h1 {
+  margin: 0 0 12px;
+  font-size: 36px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  line-height: 1.22;
+  text-wrap: pretty;
+}
+
+.questionHead h1[data-size="medium"] {
+  font-size: 29px;
+}
+
+.questionHead h1[data-size="small"] {
+  font-size: 24px;
+}
+
+.questionHead p {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 15px;
+}
+
+.options {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.options li {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  padding: 14px 16px;
+  border-top: 1px solid var(--line);
+  font-size: 18px;
+  line-height: 1.4;
+}
+
+.options li[data-correct] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+}
+
+.letter {
+  flex: 0 0 18px;
+  font-weight: 800;
+}
+
+.optionText {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.correctNote {
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.block h2 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.block .warning {
+  color: var(--warning);
+}
+
+.block p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+.decision {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 6px;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.buttonPair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.buttonPair button {
+  min-height: 60px;
+  border-radius: 4px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.outline,
+.smallButton {
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.approve,
+.danger {
+  border: 0;
+  color: var(--paper);
+}
+
+.approve {
+  background: var(--approve);
+}
+
+.danger {
+  background: var(--reject);
+}
+
+.buttonPair button:disabled {
+  border-color: var(--line);
+  background: var(--line);
+  color: var(--ink-muted);
+}
+
+.smallButton {
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 4px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.smallButton:disabled {
+  border-color: var(--line);
+  color: var(--ink-muted);
+}
+
+.rejectForm {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 16px;
+  border-top: 3px solid var(--ink);
+}
+
+.rejectForm fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.rejectForm legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.reasons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  column-gap: 20px;
+}
+
+.reasons label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.reasons input {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--reject);
+}
+
+.note {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.note textarea {
+  padding: 10px 12px;
+  border: 1px solid var(--field-line);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 400;
+  resize: vertical;
+}
+
+.decided {
+  --decision: var(--approve);
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  padding-top: 14px;
+  border-top: 3px solid var(--decision);
+}
+
+.decided[data-status="rejected"] {
+  --decision: var(--reject);
+}
+
+.decided > div {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.decided p {
+  margin: 2px 0 0;
+  color: var(--ink-muted);
+  font-size: 15px;
+}
+
+.decided .decidedTitle {
+  margin: 0;
+  color: var(--decision);
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pager button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.pager button:disabled {
+  color: var(--ink-muted);
+}
+
+/* Telefon: tek sayfa, karar düğmeleri altta sabit */
+@media (max-width: 719.98px) {
+  .review {
+    display: block;
+    padding-bottom: 110px; /* sabit düğmeler son içeriği kapatmasın */
+  }
+
+  .videoSide {
+    gap: 12px;
+    padding: 0 0 8px;
+  }
+
+  .videoSide > * {
+    margin-inline: 18px;
+  }
+
+  .videoSide > .videoBox {
+    margin-inline: 0;
+  }
+
+  .phoneStatus {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 15px;
+  }
+
+  .phoneStatus span {
+    color: var(--night-muted);
+  }
+
+  .statusRow,
+  .sources {
+    display: none;
+  }
+
+  .reviewMain {
+    gap: 16px;
+    padding: 18px;
+  }
+
+  .reading {
+    gap: 14px;
+  }
+
+  /* Tasarımdaki gibi: gerekçe seçilirken sorunun yerini gerekçe listesi alır */
+  .review[data-rejecting] .reading {
+    display: none;
+  }
+
+  .questionHead h1 {
+    margin-bottom: 6px;
+    font-size: 28px;
+    line-height: 1.2;
+  }
+
+  .questionHead h1[data-size="medium"] {
+    font-size: 22px;
+  }
+
+  .questionHead h1[data-size="small"] {
+    font-size: 19px;
+  }
+
+  .questionHead p {
+    font-size: 14px;
+  }
+
+  .options li {
+    gap: 12px;
+    padding: 11px 12px;
+    font-size: 16px;
+  }
+
+  .block p {
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  .rejectForm {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .rejectForm legend {
+    font-size: 22px;
+  }
+
+  .reasons {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .reasons label {
+    min-height: 46px;
+    border-top: 1px solid var(--line);
+    font-size: 17px;
+  }
+
+  .actions {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1;
+    max-height: 50vh;
+    padding: 12px 18px calc(20px + env(safe-area-inset-bottom));
+    overflow-y: auto;
+    border-top: 1px solid var(--line);
+    background: var(--paper);
+  }
+
+  .buttonPair {
+    gap: 10px;
+  }
+
+  .buttonPair button {
+    min-height: 56px;
+    font-size: 17px;
+  }
+
+  .decided {
+    flex-wrap: nowrap;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .decided > div {
+    flex-basis: 0;
+  }
+
+  .decided .decidedTitle {
+    font-size: 19px;
+  }
+
+  .decided p {
+    font-size: 14px;
+  }
+
+  .smallButton {
+    flex-shrink: 0;
+    padding: 0 16px;
+    font-size: 15px;
+  }
+}

@@ -18,6 +18,8 @@ chroma_data/
 backend/chroma/
 # Transkript önbelleği (yeniden üretilebilir)
 backend/transcripts/
+# Soru setleri ve öğretmen kararları (SQLite; -wal ve -journal dosyalarıyla)
+backend/data/
 *.sqlite3
 *.db
 # Yerel çalıştırma kayıtları (seçilenler elle docs/bulgular'a kopyalanır)

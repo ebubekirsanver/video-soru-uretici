@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Öğretmen onayı, telefon</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FFFFFF}
+a{color:#101418}a:hover{color:#0B6E47}
+button,textarea,input{font-family:inherit}
+button{cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #4DA3FF;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; font-family: 'Schibsted Grotesk', system-ui, sans-serif; color: #101418; background: #FFFFFF">
+<section aria-label="Video" style="background: #101418; color: #F2F4F5">
+<div style="padding: 12px 18px; display: flex; justify-content: space-between; font-size: 15px"><span style="font-weight: 700">Soru {{q.n}} / 6</span><span style="color: #A9B4BC">{{summary}}</span></div>
+<div style="position: relative; height: 190px; overflow: hidden; background: #06222F"><svg viewBox="0 0 736 414" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Video karesi: okyanus tabanında hidrotermal bacalar" style="position: absolute; inset: 0; width: 100%; height: 100%; opacity: {{frameOpacity}}">
+<defs>
+<linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B3B4C"/><stop offset="1" stop-color="#041820"/></linearGradient>
+<filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="11"/></filter>
+</defs>
+<rect width="736" height="414" fill="url(#sea)"/>
+<g fill="#7E9AA3" opacity="0.62" filter="url(#soft)">
+<ellipse cx="258" cy="168" rx="20" ry="32"/><ellipse cx="272" cy="116" rx="34" ry="38"/><ellipse cx="300" cy="58" rx="54" ry="40"/><ellipse cx="342" cy="8" rx="78" ry="34"/>
+<ellipse cx="452" cy="212" rx="15" ry="26"/><ellipse cx="464" cy="166" rx="26" ry="32"/><ellipse cx="490" cy="112" rx="40" ry="36"/><ellipse cx="528" cy="58" rx="54" ry="34"/>
+</g>
+<path d="M0 330 C90 300 150 322 214 312 C320 296 400 326 500 310 C600 296 670 318 736 304 V414 H0Z" fill="#0A2A33"/>
+<path d="M214 350 L230 262 L238 256 L242 196 L252 190 L268 191 L274 214 L272 250 L286 268 L292 306 L312 352Z" fill="#23383D"/>
+<path d="M252 190 L268 191 L274 214 L272 250 L286 268 L292 306 L312 352 L276 352 L262 262Z" fill="#17272B"/>
+<path d="M418 352 L432 284 L440 278 L444 238 L460 238 L466 276 L476 292 L488 352Z" fill="#23383D"/>
+<path d="M460 238 L466 276 L476 292 L488 352 L462 352 L452 288Z" fill="#17272B"/>
+<path d="M0 372 C120 340 210 362 330 350 C450 338 590 366 736 344 V414 H0Z" fill="#06191F"/>
+<g stroke="#D8D2C4" stroke-width="5" stroke-linecap="round"><path d="M336 356 L332 322"/><path d="M350 356 L352 312"/><path d="M364 356 L372 326"/><path d="M180 362 L174 334"/><path d="M194 362 L196 326"/></g>
+<g stroke="#D9503F" stroke-width="7" stroke-linecap="round"><path d="M332 322 L330 312"/><path d="M352 312 L353 301"/><path d="M372 326 L375 316"/><path d="M174 334 L172 324"/><path d="M196 326 L197 315"/></g>
+</svg><sc-if value="{{q.hasTime}}" hint-placeholder-val="{{true}}"><p style="position: absolute; left: 4%; right: 4%; bottom: 6%; margin: 0; text-align: center; font-size: 13px; line-height: 1.6; font-weight: 600"><span style="background: #FFD43B; color: #101418; padding: 3px 8px; box-decoration-break: clone; -webkit-box-decoration-break: clone">{{q.quote}}</span></p></sc-if>
+<sc-if value="{{q.noTime}}" hint-placeholder-val="{{false}}"><p style="position: absolute; inset: 0; margin: 0; padding: 0 12%; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 17px; line-height: 1.35; font-weight: 700">Bu alıntı transkriptte birebir bulunamadı</p></sc-if></div>
+<div style="padding: 8px 30px 0"><div style="position: relative; height: 82px">
+<div style="position: absolute; left: 0; right: 0; top: 22px; height: 4px; background: #3A454D"></div>
+<div style="position: absolute; left: 0; top: 22px; height: 4px; width: {{q.at}}; background: #FFD43B"></div>
+<sc-for list="{{marks}}" as="m" hint-placeholder-count="5">
+<button type="button" onClick="{{m.pick}}" aria-label="{{m.label}}" aria-current="{{m.current}}" style="position: absolute; left: {{m.at}}; top: {{m.top}}; width: 44px; height: 44px; margin-left: -22px; padding: 0; border: 0; background: transparent; display: flex; align-items: center; justify-content: center">
+<span style="width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 800; background: {{m.bg}}; color: {{m.fg}}">{{m.sign}}</span>
+</button>
+</sc-for>
+</div></div>
+</section>
+<main style="flex: 1 1 0; min-height: 0; overflow: auto; padding: 18px; display: flex; flex-direction: column; gap: 16px">
+<sc-if value="{{rejecting}}" hint-placeholder-val="{{false}}">
+<fieldset style="margin: 0; padding: 0; border: 0"><legend style="padding: 0; margin-bottom: 6px; font-size: 22px; font-weight: 800">Neden reddediyorsunuz?</legend>
+<sc-for list="{{reasons}}" as="g" hint-placeholder-count="7"><label style="min-height: 46px; display: flex; align-items: center; gap: 12px; border-top: 1px solid #D5DADD; font-size: 17px"><input type="checkbox" checked="{{g.on}}" onChange="{{g.toggle}}" style="width: 22px; height: 22px; margin: 0; accent-color: #B3261E">{{g.label}}</label></sc-for></fieldset>
+</sc-if>
+<sc-if value="{{reading}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div><h1 style="margin: 0; font-size: {{q.size}}; line-height: 1.2; font-weight: 800; letter-spacing: -0.015em">{{q.question}}</h1><p style="margin: 6px 0 0; font-size: 14px; color: #4B565E">{{q.topic}}, hedef düzey {{q.bloom}}</p></div>
+<ol style="margin: 0; padding: 0; list-style: none">
+<sc-for list="{{q.options}}" as="o" hint-placeholder-count="4">
+<li style="display: flex; align-items: baseline; gap: 12px; padding: 11px {{o.pad}}; border-top: 1px solid {{o.line}}; background: {{o.bg}}; color: {{o.fg}}; font-size: 16px; line-height: 1.4; font-weight: {{o.weight}}">
+<span style="flex: 0 0 18px; font-weight: 800">{{o.letter}}</span>
+<span style="flex: 1 1 0; min-width: 0">{{o.text}}</span>
+<sc-if value="{{o.correct}}" hint-placeholder-val="{{false}}"><span style="font-size: 14px; font-weight: 600; white-space: nowrap">Doğru cevap</span></sc-if>
+</li>
+</sc-for>
+</ol>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #2A333A">{{q.explanation}}</p>
+<div style="display: flex; justify-content: space-between"><button type="button" onClick="{{prev}}" style="min-height: 44px; padding: 0; border: 0; background: transparent; color: #101418; font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px">Önceki soru</button><button type="button" onClick="{{next}}" style="min-height: 44px; padding: 0; border: 0; background: transparent; color: #101418; font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px">Sonraki soru</button></div>
+</div>
+</sc-if>
+</main>
+<div style="padding: 12px 18px 20px; border-top: 1px solid #D5DADD">
+<sc-if value="{{waiting}}" hint-placeholder-val="{{true}}"><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px"><button type="button" onClick="{{openReject}}" style="height: 56px; border: 2px solid #101418; border-radius: 4px; background: #FFFFFF; color: #101418; font-size: 17px; font-weight: 700">Reddet</button><button type="button" onClick="{{approve}}" style="height: 56px; border: 0; border-radius: 4px; background: #0B6E47; color: #FFFFFF; font-size: 17px; font-weight: 700">Onayla</button></div></sc-if>
+<sc-if value="{{rejecting}}" hint-placeholder-val="{{false}}"><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px"><button type="button" onClick="{{cancel}}" style="height: 56px; border: 2px solid #101418; border-radius: 4px; background: #FFFFFF; color: #101418; font-size: 17px; font-weight: 700">Vazgeç</button><button type="button" onClick="{{reject}}" disabled="{{noReason}}" style="height: 56px; border: 0; border-radius: 4px; background: {{rejectBg}}; color: {{rejectFg}}; font-size: 17px; font-weight: 700">Soruyu reddet</button></div></sc-if>
+<sc-if value="{{decided}}" hint-placeholder-val="{{false}}"><div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 56px"><div><p style="margin: 0; font-size: 19px; font-weight: 800; color: {{decisionColor}}">{{decisionText}}</p><p style="margin: 0; font-size: 14px; color: #4B565E">{{decisionNote}}</p></div><button type="button" onClick="{{undo}}" style="flex: 0 0 auto; min-height: 48px; padding: 0 16px; border: 2px solid #101418; border-radius: 4px; background: #FFFFFF; color: #101418; font-size: 15px; font-weight: 700">Geri al</button></div></sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { sel: 0, rejecting: false, picked: {}, status: ['wait', 'ok', 'wait', 'no', 'wait', 'wait'], why: { 3: 'Bloom düzeyi uymuyor' } };
+  }
+  renderVals() {
+    const TOTAL = 1513;
+    const Q = [
+      { sec: 134, clock: '2:14', bloom: 'Hatırlama', topic: 'Hidrotermal Bacalar', question: 'Hidrotermal bacalar nerede bulunur?', options: ['Nehirlerde', 'Göllerde', 'Kıyılarda', 'Okyanus tabanında'], key: 3, quote: 'Hidrotermal bacalar su ve gaz fışkırtan sıcak su kaynaklarının okyanus tabanında yer alan benzerleridir.', explanation: 'Hidrotermal bacalar, okyanus tabanında yer alan sıcak su kaynaklarıdır.' },
+      { sec: 340, clock: '5:40', bloom: 'Değerlendirme', topic: 'Kemosentetik Canlılar', question: 'Kemosentetik canlılar hakkında aşağıdaki ifadelerden hangisi doğrudur?', options: ['Kemosentetik canlılar, fotosentez yapabilen canlılardır.', 'Kemosentetik canlılar, besin üretimi için ışık enerjisine ihtiyaç duyarlar.', 'Kemosentetik canlılar, inorganik maddeleri oksitleyerek enerji üretirler.', 'Kemosentetik canlılar, yalnızca okyanus yüzeyinde yaşarlar.'], key: 2, quote: 'Kemosentetik canlılar da kimyasal enerjiyi kullanarak bir besin üretimini gerçekleştirdiği için o zaman kesinlikle biz şunu dememiz lazım.', explanation: 'Kemosentetik canlılar, inorganik maddeleri oksitleyerek enerji ürettikleri için bu ifade doğrudur.' },
+      { sec: 390, clock: '6:30', bloom: 'Yaratma', topic: 'Üretici Canlılar', question: 'Bir grup öğrenci, okyanus derinliklerinde yaşayan kemosentetik canlıların besin üretim mekanizmasını açıklamak için bir proje hazırlıyor. Aşağıdaki açıklamalardan hangisi bu proje için en uygun olanıdır?', options: ['Kemosentetik canlılar, ışık enerjisini kullanarak besin üretirler.', 'Kemosentetik canlılar, inorganik maddeleri oksitleyerek enerji üretirler.', 'Kemosentetik canlılar, klorofil pigmenti kullanarak besin sentezlerler.', 'Kemosentetik canlılar, yalnızca karasal ortamlarda besin üretirler.'], key: 1, quote: 'Kemosentetik canlılar inorganik maddeleri oksitlerler ve bunun sonucunda enerji açığa çıkartırlar.', explanation: 'Doğru cevap, kemosentetik canlıların besin üretiminde inorganik maddeleri oksitleyerek enerji ürettiklerini belirtmektedir.' },
+      { sec: 717, clock: '11:57', bloom: 'Uygulama', topic: 'Kemosentez Nedir?', question: 'Kemosentez sürecinde inorganik maddelerin oksitlenmesi sonucunda hangi tür enerji açığa çıkar?', options: ['Işık enerjisi', 'Kimyasal enerji', 'Termal enerji', 'Mekanik enerji'], key: 1, quote: 'inorganik madde oksitleniyor ve bunun sonucunda bir enerji açığa çıkarılıyordu.', explanation: 'Kemosentezde inorganik maddelerin oksitlenmesi kimyasal enerji üretir ve bu enerji besin sentezinde kullanılır.' },
+      { sec: 1080, clock: '18:00', bloom: 'Çözümleme', topic: 'Fotosentez ve Kemosentez Farkları', question: 'Fotosentez ve kemosentez arasındaki temel fark nedir?', options: ['Fotosentezde enerji kaynağı güneş ışığıdır, kemosentezde kimyasal enerji kullanılır.', 'Kemosentezde klorofil pigmenti kullanılır, fotosentezde kullanılmaz.', 'Kemosentezde oksijen üretilir, fotosentezde üretilmez.', 'Fotosentezde kimyasal enerji kullanılır, kemosentezde ışık enerjisi kullanılır.'], key: 0, quote: 'Fotosentezde enerji kaynağı neydi? Güneş ışığıydı genel ifadeyle. Ya da bunun yerine ışık enerjisi denilebilir. Kimyasal enerji kemosentezde kullanılıyordu.', explanation: 'Doğru cevap, fotosentezde enerji kaynağının güneş ışığı olduğu, kemosentezde ise kimyasal enerji kullanıldığı bilgisini yansıtır.' },
+      { sec: null, clock: '', bloom: 'Anlama', topic: 'Kemosentez Ortamları', question: 'Kemosentetik canlıların yaşadığı ortamlar arasında hangisi bulunmamaktadır?', options: ['Ormanlık alanlar', 'Okyanus derinlikleri', 'Lağım çamuru', 'Çöplükler'], key: 0, quote: 'Kemosentetik canlılara da kemosentetik canlılar adını veriyoruz. Bu canlıların yaşadığı ortamları konuşacak olursak... Okyanusların derinlikleri, derin deniz dipleri, çöplükler, lağımlar...', explanation: 'Ormanlık alanlar kemosentetik canlıların yaşadığı bir ortam değildir; bu canlılar daha zorlu koşullarda yaşamaktadır.' },
+    ];
+    const REASONS = ['Doğru cevap videoda yok', 'Birden fazla doğru seçenek', 'İşaretlenen cevap yanlış', 'Anlatım ya da yazım hatası', 'Altyazı tanıma hatası', 'Bloom düzeyi uymuyor', 'Diğer'];
+    const { sel, status, rejecting, picked, why } = this.state;
+    const q = Q[sel];
+    const go = (i) => this.setState({ sel: (i + Q.length) % Q.length, rejecting: false, picked: {} });
+    const decide = (v, reason) => {
+      const s = status.slice(); s[sel] = v;
+      let to = sel;
+      for (let k = 1; k < Q.length; k++) { const i = (sel + k) % Q.length; if (s[i] === 'wait') { to = i; break; } }
+      this.setState({ status: s, sel: to, rejecting: false, picked: {}, why: { ...why, [sel]: reason } });
+    };
+    const cnt = (v) => status.filter((x) => x === v).length;
+    const chosen = REASONS.filter((r) => picked[r]);
+    const st = status[sel];
+    const word = { wait: 'bekliyor', ok: 'onaylandı', no: 'reddedildi' };
+    const left = cnt('wait');
+    return {
+      summary: left ? `${left} soru karar bekliyor` : `Bitti: ${cnt('ok')} onay, ${cnt('no')} ret`,
+      frameOpacity: q.sec === null ? 0.25 : 1,
+      q: {
+        ...q, n: sel + 1, hasTime: q.sec !== null, noTime: q.sec === null,
+        at: q.sec === null ? '0%' : `${(q.sec / TOTAL) * 100}%`,
+        clock: q.sec === null ? '–' : q.clock,
+        size: q.question.length > 130 ? '19px' : q.question.length > 60 ? '22px' : '28px',
+        options: q.options.map((text, i) => {
+          const c = i === q.key;
+          return { text, letter: 'ABCD'[i], correct: c, bg: c ? '#101418' : 'transparent', fg: c ? '#FFFFFF' : '#101418', line: c ? '#101418' : '#D5DADD', weight: c ? 600 : 400, pad: '12px' };
+        }),
+      },
+      marks: Q.map((x, i) => ({ x, i })).filter((m) => m.x.sec !== null).map(({ x, i }) => {
+        const on = i === sel, s = status[i];
+        return {
+          at: `${(x.sec / TOTAL) * 100}%`, top: i === 2 ? '36px' : '2px', current: on ? 'true' : 'false',
+          label: `Soru ${i + 1}, ${x.clock}, ${word[s]}`,
+          sign: s === 'ok' ? '✓' : s === 'no' ? '✕' : String(i + 1),
+          bg: on ? '#FFD43B' : s === 'ok' ? '#0B6E47' : s === 'no' ? '#B3261E' : '#F2F4F5',
+          fg: on ? '#101418' : s === 'wait' ? '#101418' : '#FFFFFF',
+          pick: () => go(i),
+        };
+      }),
+      lines: Q.map((x, i) => ({
+        time: x.sec === null ? 'yok' : x.clock,
+        text: x.sec === null ? 'Soru 6: alıntı transkriptte bulunamadı' : x.quote,
+        fg: i === sel ? '#F2F4F5' : '#A9B4BC',
+        mark: i === sel ? '#FFD43B' : 'transparent', markFg: i === sel ? '#101418' : '#A9B4BC', pad: i === sel ? '6px' : '0', wrap: i === sel ? 'normal' : 'nowrap',
+        pick: () => go(i),
+      })),
+      waiting: st === 'wait' && !rejecting, reading: !(st === 'wait' && rejecting),
+      rejecting: st === 'wait' && rejecting,
+      decided: st !== 'wait',
+      decisionText: st === 'ok' ? 'Onaylandı' : 'Reddedildi',
+      decisionColor: st === 'ok' ? '#0B6E47' : '#B3261E',
+      decisionNote: st === 'ok' ? 'Öğrenciler bu soruyu alıştırmada görür.' : (why[sel] || ''),
+      reasons: REASONS.map((label) => ({ label, on: !!picked[label], toggle: () => this.setState({ picked: { ...picked, [label]: !picked[label] } }) })),
+      noReason: chosen.length === 0,
+      rejectBg: chosen.length ? '#B3261E' : '#D5DADD', rejectFg: chosen.length ? '#FFFFFF' : '#4B565E',
+      approve: () => decide('ok', ''),
+      openReject: () => this.setState({ rejecting: true }),
+      cancel: () => this.setState({ rejecting: false, picked: {} }),
+      reject: () => { if (chosen.length) decide('no', chosen.join(', ')); },
+      undo: () => { const s = status.slice(); s[sel] = 'wait'; this.setState({ status: s }); },
+      prev: () => go(sel - 1), next: () => go(sel + 1),
+    };
+  }
+}
+</script>
+</body>
+</html>

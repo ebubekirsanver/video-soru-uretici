@@ -204,3 +204,80 @@ class QuestionsResponse(BaseModel):
     support_prompt_version: str | None = Field(
         default=None, description="Destek kontrolünde kullanılan istem sürümü (yalnızca check_support=true iken)"
     )
+
+
+# --- Aşama 13: soru setleri ve öğretmen kararları (routers_sets.py) ---
+
+DecisionStatus = Literal["approved", "rejected", "pending"]
+RejectReason = Literal[
+    "not_in_video",  # Doğru cevap videoda yok
+    "multiple_correct",  # Birden fazla doğru seçenek
+    "wrong_key",  # İşaretlenen cevap yanlış
+    "wording",  # Anlatım ya da yazım hatası
+    "caption_error",  # Altyazı tanıma hatası
+    "bloom_mismatch",  # Bloom düzeyi uymuyor
+    "other",  # Diğer
+]
+
+
+class SetRequest(QuestionsRequest):
+    """QuestionsRequest ile aynı; yalnızca context_mode zorunludur (taban çizgisi saklanmaz)."""
+
+    context_mode: Literal["full", "rag"] = Field(description="full: transkriptin tamamı, rag: konu için erişilen parçalar")
+
+
+class DecisionRequest(BaseModel):
+    decision: DecisionStatus = Field(description="pending: kararı geri al")
+    reasons: list[RejectReason] = Field(default=[], description="Yalnızca rejected ile; en az bir tane")
+    note: str | None = Field(default=None, max_length=500, description="İsteğe bağlı not (en çok 500 karakter)")
+
+    @model_validator(mode="after")
+    def _check_reasons(self) -> "DecisionRequest":
+        if self.decision == "rejected" and not self.reasons:
+            raise ValueError("ret kararı için en az bir gerekçe seçilmeli")
+        if self.decision != "rejected" and self.reasons:
+            raise ValueError("gerekçe yalnızca ret kararında verilebilir")
+        self.reasons = list(dict.fromkeys(self.reasons))
+        self.note = (self.note or "").strip() or None
+        return self
+
+
+class QuestionState(BaseModel):
+    """Sorunun güncel durumu: son karar; hiç kararı yoksa pending."""
+
+    status: DecisionStatus
+    reasons: list[RejectReason]
+    note: str | None
+    decided_at: str | None = Field(description="Son kararın zamanı; hiç karar yoksa null")
+
+
+class DecisionResponse(QuestionState):
+    question_id: str
+
+
+class SetQuestionOut(QuestionOut, QuestionState):
+    question_id: str
+    position: int = Field(description="Setteki sıra (1'den başlar)")
+
+
+class SetResponse(QuestionsResponse):
+    """QuestionsResponse alanları ve saklama bilgisi. Model hiç soru üretmediyse set saklanmaz: set_id null."""
+
+    set_id: str | None
+    created_at: str | None
+    duration_seconds: float | None = Field(
+        description="Transkriptin bitişi (saniye). Videonun gerçek süresi olmayabilir; bilinmiyorsa null"
+    )
+    questions: list[SetQuestionOut]
+
+
+class SetSummary(BaseModel):
+    set_id: str
+    video_id: str
+    created_at: str
+    context_mode: Literal["full", "rag"]
+    prompt_version: str
+    question_count: int
+    pending_count: int
+    approved_count: int
+    rejected_count: int

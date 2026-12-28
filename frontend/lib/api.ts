@@ -93,12 +93,60 @@ export interface QuestionsResponse {
   support_prompt_version?: string;
 }
 
+// --- Soru setleri ve öğretmen onayı (backend/app/routers_sets.py) ---
+
+export type DecisionStatus = "approved" | "rejected" | "pending";
+
+export interface QuestionState {
+  status: DecisionStatus; // son karar; hiç karar yoksa pending
+  reasons: string[]; // gerekçe kodları (etiketleri lib/review.ts)
+  note: string | null;
+  decided_at: string | null;
+}
+
+export interface SetQuestion extends QuestionOut, QuestionState {
+  question_id: string;
+  position: number;
+}
+
+export interface SetResponse extends QuestionsResponse {
+  set_id: string | null; // model hiç soru üretmediyse set saklanmaz
+  created_at: string | null;
+  duration_seconds: number | null; // altyazının bitişi; videonun gerçek süresi olmayabilir
+  questions: SetQuestion[];
+}
+
+export interface SetSummary {
+  set_id: string;
+  video_id: string;
+  created_at: string;
+  context_mode: ContextMode;
+  prompt_version: string;
+  question_count: number;
+  pending_count: number;
+  approved_count: number;
+  rejected_count: number;
+}
+
+export interface DecisionRequest {
+  decision: DecisionStatus;
+  reasons?: string[]; // yalnızca rejected ile, en az bir tane
+  note?: string; // en çok 500 karakter
+}
+
+export interface DecisionResponse extends QuestionState {
+  question_id: string;
+}
+
 /** Hatanın türü: arayüz her birine ayrı, sade bir Türkçe mesaj gösterir. */
 export type ApiErrorKind =
   | "invalid_url" // 422: backend bağlantıyı geçersiz buldu
   | "invalid_request" // 422: istek gövdesi şemaya uymadı (doğrulama listesi)
   | "transcript_unavailable" // 404: altyazı yok / kapalı / video erişilemiyor / temizlikten sonra boş
   | "llm_not_configured" // 503: sunucuda OpenAI API anahtarı tanımlı değil
+  | "protected_video" // 409: video ana deney listesinde
+  | "protected_list_unavailable" // 503: ana deney listesi okunamadı
+  | "not_found" // 404: soru seti ya da soru yok
   | "youtube_blocked" // 503: YouTube bu ağdan gelen istekleri engelledi
   | "llm_failed" // 502: OpenAI çağrısı başarısız ya da yanıt bozuk
   | "server" // diğer HTTP hataları (ör. 500)
@@ -130,6 +178,8 @@ interface RequestOptions {
   timeoutMs?: number;
 }
 
+const JSON_HEADERS = { "Content-Type": "application/json" };
+
 /** FastAPI hata gövdesinden okunabilir metni çıkarır: {"detail": "..."} ya da {"detail": [{msg}, ...]}. */
 function readDetail(body: unknown): string | null {
   if (!body || typeof body !== "object" || !("detail" in body)) return null;
@@ -144,34 +194,40 @@ function readDetail(body: unknown): string | null {
   return null;
 }
 
-function kindForStatus(status: number, body: unknown): ApiErrorKind {
+function kindForStatus(status: number, body: unknown, notFound: ApiErrorKind): ApiErrorKind {
   if (status === 422) {
     // Bağlantı hatası metin, şema hatası liste olarak gelir
     const isList = Boolean(body && typeof body === "object" && Array.isArray((body as { detail?: unknown }).detail));
     return isList ? "invalid_request" : "invalid_url";
   }
-  if (status === 404) return "transcript_unavailable";
+  if (status === 404) return notFound;
+  if (status === 409) return "protected_video";
   if (status === 503) {
     // Hata türü yalnızca çalıştırma kaydında; API yanıtında ayırt edici olan mesajın kendisi
     const detail = readDetail(body);
+    if (detail?.includes("Ana deney listesi")) return "protected_list_unavailable";
     return detail?.includes("YouTube") && detail.includes("engelledi") ? "youtube_blocked" : "llm_not_configured";
   }
   if (status === 502) return "llm_failed";
   return "server";
 }
 
-async function postJson<T>(path: string, payload: unknown, options: RequestOptions = {}): Promise<T> {
+function postJson<T>(path: string, payload: unknown, options?: RequestOptions, notFound?: ApiErrorKind): Promise<T> {
+  return requestJson<T>(path, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(payload) }, options, notFound);
+}
+
+async function requestJson<T>(
+  path: string,
+  init: RequestInit,
+  options: RequestOptions = {},
+  notFound: ApiErrorKind = "transcript_unavailable", // 404'ün anlamı uç noktaya göre değişir
+): Promise<T> {
   const timeout = AbortSignal.timeout(options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
   const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
 
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-      signal,
-    });
+    res = await fetch(`${API_URL}${path}`, { ...init, signal });
   } catch (err) {
     // Kullanıcı ya da bileşen iptal ettiyse hatayı olduğu gibi ilet
     if (options.signal?.aborted) throw err;
@@ -186,7 +242,7 @@ async function postJson<T>(path: string, payload: unknown, options: RequestOptio
     body = null; // JSON olmayan yanıt (ör. vekil sunucu hata sayfası)
   }
 
-  if (!res.ok) throw new ApiError(kindForStatus(res.status, body), res.status, readDetail(body));
+  if (!res.ok) throw new ApiError(kindForStatus(res.status, body, notFound), res.status, readDetail(body));
   return body as T;
 }
 
@@ -198,6 +254,41 @@ export function getSummary(request: SummaryRequest, options?: RequestOptions): P
 /** POST /api/questions: videodan doğrulanmış çoktan seçmeli sorular ister. */
 export function getQuestions(request: QuestionsRequest, options?: RequestOptions): Promise<QuestionsResponse> {
   return postJson<QuestionsResponse>("/api/questions", request, options);
+}
+
+const REVIEW_TIMEOUT_MS = 20_000; // model çağrısı yok; yerel kayıt okunur ya da yazılır
+
+/** POST /api/sets: Konu + Bloom sorularını üretir ve öğretmen onayı için saklar. */
+export function createSet(
+  request: QuestionsRequest & { context_mode: ContextMode },
+  options?: RequestOptions,
+): Promise<SetResponse> {
+  return postJson<SetResponse>("/api/sets", request, options);
+}
+
+/** GET /api/sets: saklanan setler, yeniden eskiye. */
+export function getSets(signal?: AbortSignal): Promise<SetSummary[]> {
+  return requestJson<SetSummary[]>("/api/sets", { cache: "no-store" }, { signal, timeoutMs: REVIEW_TIMEOUT_MS }, "not_found");
+}
+
+/** GET /api/sets/{id}: set, soruları ve güncel durumları. */
+export function getSet(setId: string, signal?: AbortSignal): Promise<SetResponse> {
+  return requestJson<SetResponse>(
+    `/api/sets/${encodeURIComponent(setId)}`,
+    { cache: "no-store" },
+    { signal, timeoutMs: REVIEW_TIMEOUT_MS },
+    "not_found",
+  );
+}
+
+/** Öğretmen kararını kaydeder; dönen değer sorunun sunucudaki yeni durumudur. */
+export function sendDecision(setId: string, questionId: string, body: DecisionRequest): Promise<DecisionResponse> {
+  return postJson<DecisionResponse>(
+    `/api/sets/${encodeURIComponent(setId)}/questions/${encodeURIComponent(questionId)}/decision`,
+    body,
+    { timeoutMs: REVIEW_TIMEOUT_MS },
+    "not_found",
+  );
 }
 
 /** Hatayı kullanıcıya gösterilecek sade Türkçe başlık ve açıklamaya çevirir. */
@@ -218,6 +309,18 @@ export function describeError(err: unknown): { title: string; detail: string | n
         title: "Sunucuda OpenAI API anahtarı tanımlı değil.",
         detail: "Backend'deki .env dosyasına OPENAI_API_KEY eklenip sunucu yeniden başlatılmalı.",
       };
+    case "protected_video":
+      return {
+        title: "Bu video ana deney listesinde.",
+        detail: "Ana deney bitmeden bu videodan burada soru üretilemez. Başka bir video deneyin.",
+      };
+    case "protected_list_unavailable":
+      return {
+        title: "Soru üretimi şu an kapalı.",
+        detail: "Sunucu ana deney video listesini okuyamadı. Liste okunmadan soru üretilmez.",
+      };
+    case "not_found":
+      return { title: "Kayıt bulunamadı.", detail: err.detail };
     case "youtube_blocked":
       // Backend'in mesajı zaten Türkçe ve ne yapılacağını söylüyor
       return { title: err.detail ?? "YouTube bu ağdan gelen istekleri geçici olarak engelledi.", detail: null };

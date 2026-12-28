@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Ana sayfa</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FFFFFF}
+a{color:#101418}a:hover{color:#0B6E47}
+button,textarea,input{font-family:inherit}
+button{cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #4DA3FF;outline-offset:2px}
+</style>
+</helmet>
+<div style="min-height: 100vh; font-family: 'Schibsted Grotesk', system-ui, sans-serif; color: #101418; background: #FFFFFF">
+<section style="background: #101418; color: #F2F4F5; padding: 16px clamp(16px, 5vw, 80px) clamp(32px, 5vw, 72px); display: flex; flex-direction: column; gap: clamp(20px, 4vw, 56px)">
+<header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 24px"><a href="AnaVideo.dc.html" style="min-height: 44px; display: flex; align-items: center; color: #F2F4F5; font-size: 15px; font-weight: 700; text-decoration: none">Video Soru Üretici</a><nav aria-label="Ana menü" style="display: flex; gap: 4px 24px"><a href="AnaVideo.dc.html" aria-current="page" style="min-height: 44px; display: flex; align-items: center; color: #F2F4F5; font-size: 15px; font-weight: 700; text-decoration: underline; text-underline-offset: 7px; text-decoration-thickness: 2px">Videolar</a><a href="OnayVideo.dc.html" style="min-height: 44px; display: flex; align-items: center; color: #A9B4BC; font-size: 15px; font-weight: 500; text-decoration: none; text-underline-offset: 7px; text-decoration-thickness: 2px">Onay</a><a href="AlistirmaVideo.dc.html" style="min-height: 44px; display: flex; align-items: center; color: #A9B4BC; font-size: 15px; font-weight: 500; text-decoration: none; text-underline-offset: 7px; text-decoration-thickness: 2px">Alıştırma</a></nav></header>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 36px clamp(32px, 5vw, 80px)">
+<div style="flex: 1.1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 22px">
+<h1 style="margin: 0; font-size: clamp(36px, 4.6vw, 66px); line-height: 1.04; font-weight: 800; letter-spacing: -0.025em; text-wrap: balance">Her sorunun cevabı videoda</h1>
+<p style="margin: 0; max-width: 34em; font-size: 18px; line-height: 1.5; color: #C9D1D6; text-wrap: pretty">Ders videosunun bağlantısını yapıştırın. Özetini, konularını ve kaynağı videoda işaretli alıştırma sorularını alın.</p>
+<form style="display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end">
+<label style="flex: 5 1 280px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; font-weight: 600">YouTube bağlantısı
+<input type="url" placeholder="https://www.youtube.com/watch?v=…" style="box-sizing: border-box; width: 100%; height: 60px; padding: 0 16px; border: 0; border-radius: 4px; background: #FFFFFF; color: #101418; font-size: 17px"></label>
+<a href="OzetVideo.dc.html" style="flex: 1 0 140px; box-sizing: border-box; height: 60px; padding: 0 20px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: #0B6E47; color: #FFFFFF; font-size: 18px; font-weight: 700; text-decoration: none">Özetle</a>
+</form>
+</div>
+<div style="flex: 1 1 320px; min-width: 0"><div style="position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #06222F"><svg viewBox="0 0 736 414" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Video karesi: okyanus tabanında hidrotermal bacalar" style="position: absolute; inset: 0; width: 100%; height: 100%; opacity: 1">
+<defs>
+<linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B3B4C"/><stop offset="1" stop-color="#041820"/></linearGradient>
+<filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="11"/></filter>
+</defs>
+<rect width="736" height="414" fill="url(#sea)"/>
+<g fill="#7E9AA3" opacity="0.62" filter="url(#soft)">
+<ellipse cx="258" cy="168" rx="20" ry="32"/><ellipse cx="272" cy="116" rx="34" ry="38"/><ellipse cx="300" cy="58" rx="54" ry="40"/><ellipse cx="342" cy="8" rx="78" ry="34"/>
+<ellipse cx="452" cy="212" rx="15" ry="26"/><ellipse cx="464" cy="166" rx="26" ry="32"/><ellipse cx="490" cy="112" rx="40" ry="36"/><ellipse cx="528" cy="58" rx="54" ry="34"/>
+</g>
+<path d="M0 330 C90 300 150 322 214 312 C320 296 400 326 500 310 C600 296 670 318 736 304 V414 H0Z" fill="#0A2A33"/>
+<path d="M214 350 L230 262 L238 256 L242 196 L252 190 L268 191 L274 214 L272 250 L286 268 L292 306 L312 352Z" fill="#23383D"/>
+<path d="M252 190 L268 191 L274 214 L272 250 L286 268 L292 306 L312 352 L276 352 L262 262Z" fill="#17272B"/>
+<path d="M418 352 L432 284 L440 278 L444 238 L460 238 L466 276 L476 292 L488 352Z" fill="#23383D"/>
+<path d="M460 238 L466 276 L476 292 L488 352 L462 352 L452 288Z" fill="#17272B"/>
+<path d="M0 372 C120 340 210 362 330 350 C450 338 590 366 736 344 V414 H0Z" fill="#06191F"/>
+<g stroke="#D8D2C4" stroke-width="5" stroke-linecap="round"><path d="M336 356 L332 322"/><path d="M350 356 L352 312"/><path d="M364 356 L372 326"/><path d="M180 362 L174 334"/><path d="M194 362 L196 326"/></g>
+<g stroke="#D9503F" stroke-width="7" stroke-linecap="round"><path d="M332 322 L330 312"/><path d="M352 312 L353 301"/><path d="M372 326 L375 316"/><path d="M174 334 L172 324"/><path d="M196 326 L197 315"/></g>
+</svg><p style="position: absolute; left: 6%; right: 6%; bottom: 8%; margin: 0; text-align: center; font-size: clamp(14px, 1.3vw, 18px); line-height: 1.5; font-weight: 600"><span style="background: #FFD43B; color: #101418; padding: 3px 8px; box-decoration-break: clone; -webkit-box-decoration-break: clone">Hidrotermal bacalar … okyanus tabanında yer alan benzerleridir.</span></p></div>
+<div style="padding-top: 16px; display: flex; gap: 16px; align-items: baseline"><span style="font-size: 15px; font-weight: 700; color: #FFD43B">2:14</span><p style="margin: 0; font-size: 20px; line-height: 1.3; font-weight: 700">Hidrotermal bacalar nerede bulunur?</p></div>
+</div>
+</div>
+</section>
+<main style="padding: clamp(32px, 4vw, 56px) clamp(16px, 5vw, 80px) 48px">
+<h2 style="margin: 0 0 18px; font-size: 28px; font-weight: 800; letter-spacing: -0.015em">Videolarınız</h2>
+<ul style="margin: 0; padding: 0; list-style: none; border-bottom: 1px solid #D5DADD"><li style="border-top: 1px solid #D5DADD; padding: 18px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 32px">
+<div style="flex: 3 1 300px; min-width: 0"><h3 style="margin: 0; font-size: 21px; line-height: 1.3; font-weight: 700">Kemosentez</h3><p style="margin: 3px 0 0; font-size: 15px; color: #4B565E">10. sınıf biyoloji, 25:13</p></div>
+<p style="flex: 2 1 200px; margin: 0; font-size: 16px; color: #2A333A">4 soru karar bekliyor</p>
+<a href="OnayVideo.dc.html" style="flex: 0 0 140px; min-height: 44px; display: flex; align-items: center; font-size: 16px; font-weight: 700; text-underline-offset: 5px">Onaya git</a>
+</li><li style="border-top: 1px solid #D5DADD; padding: 18px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 32px">
+<div style="flex: 3 1 300px; min-width: 0"><h3 style="margin: 0; font-size: 21px; line-height: 1.3; font-weight: 700">Türkistan’dan Türkiye’ye</h3><p style="margin: 3px 0 0; font-size: 15px; color: #4B565E">10. sınıf tarih, 32:59</p></div>
+<p style="flex: 2 1 200px; margin: 0; font-size: 16px; color: #2A333A">Özet hazır, soru üretilmedi</p>
+<a href="OzetVideo.dc.html" style="flex: 0 0 140px; min-height: 44px; display: flex; align-items: center; font-size: 16px; font-weight: 700; text-underline-offset: 5px">Soru üret</a>
+</li><li style="border-top: 1px solid #D5DADD; padding: 18px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 32px">
+<div style="flex: 3 1 300px; min-width: 0"><h3 style="margin: 0; font-size: 21px; line-height: 1.3; font-weight: 700">Üçgenin yardımcı elemanları, açıortay</h3><p style="margin: 3px 0 0; font-size: 15px; color: #4B565E">10. sınıf matematik, 25:50</p></div>
+<p style="flex: 2 1 200px; margin: 0; font-size: 16px; color: #2A333A">6 soru yayında</p>
+<a href="AlistirmaVideo.dc.html" style="flex: 0 0 140px; min-height: 44px; display: flex; align-items: center; font-size: 16px; font-weight: 700; text-underline-offset: 5px">Alıştırmayı aç</a>
+</li><li style="border-top: 1px solid #D5DADD; padding: 18px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 32px">
+<div style="flex: 3 1 300px; min-width: 0"><h3 style="margin: 0; font-size: 21px; line-height: 1.3; font-weight: 700">Traditions, konu anlatımı ve kelimeler</h3><p style="margin: 3px 0 0; font-size: 15px; color: #4B565E">10. sınıf İngilizce, 13:56</p></div>
+<p style="flex: 2 1 200px; margin: 0; font-size: 16px; color: #2A333A">5 soru yayında, 1 soru reddedildi</p>
+<a href="AlistirmaVideo.dc.html" style="flex: 0 0 140px; min-height: 44px; display: flex; align-items: center; font-size: 16px; font-weight: 700; text-underline-offset: 5px">Alıştırmayı aç</a>
+</li></ul>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1060}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
