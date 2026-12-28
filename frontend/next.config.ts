@@ -22,6 +22,8 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Görsel iyileştirme kullanılmıyor; adresi (/_next/image) dışarıya açık kalmasın diye kapalı, 404 döner
+  images: { unoptimized: true },
   env: { NEXT_PUBLIC_SHARE_MODE: shareMode ? "true" : "false" },
   ...(shareMode && {
     distDir: ".next-paylasim", // geliştirme sunucusunun .next klasörüne dokunmasın

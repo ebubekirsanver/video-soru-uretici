@@ -1659,3 +1659,12 @@ RAG koşulunun (AS1) altyapısı kuruldu. API, istemler, soru üretimi ve fronte
   - **Gerçek tünel, gerçek model ve başka bir cihaz ya da telefon denenmedi.** Betik penceresini çarpıdan kapatmak denenmedi.
   - İşler bellektedir; sunucu yeniden başlarsa süren iş kaybolur.
   - Bağlantıyı bilen herkes aynı yetkiyle girer; kim ne yaptı kaydı yoktur. Sınırlar iş sayısını sınırlar, tutarı değil.
+
+## 2026-12-28: Next.js güvenlik güncellemesi (Görev 49)
+- **Neden:** Kurulu `next@16.3.8` için `npm audit` kritik uyarı verdi. Bizi ilgilendireni, görsel iyileştirme adresinde (`/_next/image`) kimlik doğrulamasız uzaktan kod çalıştırma (GHSA-2464-fhr4-w9xw); bu adres `next start` ile davet kodu olmadan erişilebilirdi. Paylaşım gerçek tünelle açılmadan önce bulundu.
+- **Ne yapıldı:** `next` 16.5.3'e yükseltildi; `package.json`'da başka paket değişmedi. Görsel iyileştirme paylaşımdan bağımsız kapatıldı. `paylas.ps1` artık derlemeden önce paketleri denetliyor: yüksek ya da kritik açık varsa durur; denetim yapılamadıysa bunu yazıp durur, yalnızca bu durum `-DenetimsizDevam` ile geçilir.
+- **Nasıl doğrulandı:**
+  - `npm audit --omit=dev` 0 uyarı; `npm test` (20), `npm run typecheck`, `npm run build` ve `pytest` (990 test) geçti.
+  - Betiğin üç durumu denendi: ağ hatası (durdu; seçenekle devam etti), eski paket dosyasıyla kritik uyarı (seçenekle de durdu), temiz.
+  - `paylas.ps1 -Yerel` sahte modelle: `/_next/image` 404, çerezsiz `/api/videos` 401, davet bağlantısı çalıştı. Dört ekran görünmez (headless) Chrome'da 1440 ve 390 pikselde açıldı, YouTube oynatıcısı yüklendi.
+- **Bilinen sınırlar:** Denetim yalnızca bilinen açıkları ve arayüz paketlerini kapsar; Python paketleri denetlenmez. Gerçek tünel hâlâ denenmedi.

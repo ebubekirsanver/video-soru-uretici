@@ -12,13 +12,21 @@ Uygulamayı kendi bilgisayarınızdan birkaç tanıdığınıza açar. Bilgisaya
 powershell -ExecutionPolicy Bypass -File .\paylas.ps1
 ```
 
-Yaklaşık bir dakika sonra davet bağlantısı yazılır. Yalnızca güvendiğiniz kişilere gönderin.
+Betik önce paketleri denetler (aşağıda), sonra başlatır. Yaklaşık bir dakika sonra davet bağlantısı yazılır. Yalnızca güvendiğiniz kişilere gönderin.
 
 | Seçenek | Ne yapar |
 |---|---|
 | (yok) | Yeni davet kodu üretir; eski kodla girenler dışarıda kalır |
 | `-AyniKod` | Önceki kodu kullanır. Tünel adresi yine değişir, bu yüzden yeni bağlantıyı göndermek gerekir |
 | `-Yerel` | Tünel açmaz; bağlantı yalnızca bu bilgisayarda çalışır (deneme için). Üretim yine ücretlidir |
+| `-DenetimsizDevam` | Paket denetimi yapılamadıysa (ör. npm sunucusuna ulaşılamıyorsa) yine de başlatır. Bulunan bir açığı geçmez |
+
+## Paylaşmadan önce paket denetimi
+
+- Betik her başlatmada `frontend` klasöründe `npm audit --omit=dev --audit-level=high` çalıştırır. Yüksek ya da kritik açık varsa paylaşımı başlatmaz.
+- Açık çıkarsa önce `npm audit fix` deneyin (`--force` kullanmayın). Yetmezse uyarıda yazan düzeltilmiş sürüme geçin; sonra `npm test`, `npm run typecheck` ve `npm run build` çalıştırın.
+- **Neden eklendi:** Next.js 16.3.8'de, görsel iyileştirme adresinde (`/_next/image`) kimlik doğrulamasız uzaktan kod çalıştırma açığı bulundu ([GHSA-2464-fhr4-w9xw](https://github.com/advisories/GHSA-2464-fhr4-w9xw)). Bu adres `next start` ile açılır ve davet kodu istemez. 28 Aralık 2026'da 16.5.3 sürümüne geçildi; görsel iyileştirme de kapatıldı, adres 404 verir.
+- Denetim yalnızca bilinen açıkları ve yalnızca arayüz paketlerini kapsar; Python paketleri denetlenmez.
 
 ## Durdurma
 

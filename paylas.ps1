@@ -3,10 +3,11 @@
 #   powershell -ExecutionPolicy Bypass -File .\paylas.ps1            yeni davet koduyla baslatir
 #   powershell -ExecutionPolicy Bypass -File .\paylas.ps1 -AyniKod   onceki davet kodunu kullanir
 #   powershell -ExecutionPolicy Bypass -File .\paylas.ps1 -Yerel     tunel acmadan yalnizca bu bilgisayarda dener
+#   -DenetimsizDevam                                                 paket denetimi yapilamadiysa (or. internet yok) yine de baslatir
 #
 # Durdurmak icin Ctrl+C. Yalnizca bu betigin baslattigi surecler kapatilir.
 # Bu dosya ASCII karakterlerle yazilir: Windows PowerShell 5.1, BOM'suz UTF-8 dosyayi yanlis okur.
-param([switch]$AyniKod, [switch]$Yerel)
+param([switch]$AyniKod, [switch]$Yerel, [switch]$DenetimsizDevam)
 
 $ErrorActionPreference = 'Stop'
 $backend = Join-Path $PSScriptRoot 'backend'
@@ -35,6 +36,32 @@ function Assert-PortFree([int]$port) {
     if ($listener) {
         $owner = Get-Process -Id $listener.OwningProcess -ErrorAction SilentlyContinue
         Stop-WithMessage "$port portu dolu: $($owner.ProcessName) (surec kimligi $($listener.OwningProcess)). Onu kendiniz kapatip yeniden deneyin."
+    }
+}
+
+function Assert-PackagesSafe([string]$npm) {
+    # Bilinen yuksek ya da kritik acik varken disariya acilmaz. npm iki durumda da 1 ile ciktigi icin
+    # acik ile "denetim yapilamadi" cikis kodundan degil, JSON yanitindan ayirt edilir
+    Write-Host 'Paketler bilinen guvenlik aciklari icin denetleniyor...'
+    $outFile = Join-Path $logs 'denetim.json'
+    $null = Start-Process -FilePath $npm -WorkingDirectory $frontend -NoNewWindow -PassThru -Wait `
+        -ArgumentList 'audit --omit=dev --audit-level=high --json --fetch-timeout=30000 --fetch-retries=1' `
+        -RedirectStandardOutput $outFile -RedirectStandardError (Join-Path $logs 'denetim-hata.log')
+    $counts = $null
+    try {
+        $report = [IO.File]::ReadAllText($outFile) | ConvertFrom-Json
+        $counts = $report.metadata.vulnerabilities
+    } catch { }
+    if ($null -eq $counts -or $null -eq $counts.high -or $null -eq $counts.critical) {
+        $text = "Paket denetimi yapilamadi (internet ya da npm sunucusu sorunu olabilir); acik olup olmadigi bilinmiyor. Ayrinti: $logs\denetim-hata.log"
+        if (-not $DenetimsizDevam) { Stop-WithMessage "$text`nYine de baslatmak icin -DenetimsizDevam ekleyin." }
+        Write-Host "UYARI: $text" -ForegroundColor Yellow
+        return
+    }
+    if ($counts.high + $counts.critical -gt 0) {
+        $names = @($report.vulnerabilities.PSObject.Properties.Value | Where-Object { 'high', 'critical' -contains $_.severity } |
+            ForEach-Object { "$($_.name) ($($_.severity))" }) -join ', '
+        Stop-WithMessage "Paketlerde bilinen guvenlik acigi var: $names. Paylasim baslatilmadi. Ayrinti: frontend klasorunde npm audit --omit=dev"
     }
 }
 
@@ -98,11 +125,14 @@ try {
     }
     $node = Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $node) { Stop-WithMessage 'Node.js bulunamadi.' }
+    $npm = Get-Command npm.cmd -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $npm) { Stop-WithMessage 'npm bulunamadi.' }
     if (-not (Test-Path -LiteralPath $python)) { Stop-WithMessage 'backend\.venv bulunamadi.' }
     if (-not (Test-Path -LiteralPath $next)) { Stop-WithMessage 'frontend\node_modules yok; frontend klasorunde npm install calistirin.' }
     Assert-PortFree 3000
     Assert-PortFree 8000
     New-Item -ItemType Directory -Force -Path $logs | Out-Null
+    Assert-PackagesSafe $npm.Source
 
     # --- Davet kodu ---  (-cmatch: Turkce Windows'ta harf duyarsiz eslesme 'I' harfini A-Z saymaz)
     $code = ''
