@@ -14,19 +14,16 @@ from app.config import get_settings
 from app.main import app
 from app.schemas import QuestionsResponse
 from app.services import protected_videos, store, video_title
-from app.services.llm import LLMCallError, get_llm
+from app.services.llm import LLMCallError, get_llm, get_summary_llm
 from app.services.transcript import Segment, Transcript
 from app.services.transcript_cache import write_cached
 
 VID, OTHER = "dQw4w9WgXcQ", "abcdefghijk"
 URL = f"https://www.youtube.com/watch?v={VID}"
 SUMMARY = {"summary": "Işığın İzmir'deki öyküsü.", "topics": [{"title": "Kırılma", "start_seconds": 0}]}
-# Ayrıntılı özetin dört çağrısı tek sözlükte: her adım kendi alanlarını okur (ayrıntılı testler: test_detailed_summary.py)
-DETAILED = {"facts": [{"fact": "Işık ortam değiştirince kırılır.", "quote": "ışık ortam değiştirince kırılır"}],
-            "overview": "Işığın İzmir'deki öyküsü.", "sections": [{"title": "Kırılma", "facts": [1]}],
-            "description": "Işık kırılır.", "key_points": [], "terms": [],
-            "results": [{"sentence": 1, "reason": "aynısı", "verdict": "destekleniyor"}]}
-SUMMARY_CALLS = 4  # tek pencere, düzenleme, tek bölümün yazımı ve denetimi
+# Ayrıntılı özetin tek yanıtı (ayrıntılı testler: test_detailed_summary.py)
+DETAILED = {"overview": "Işığın İzmir'deki öyküsü.", "terms": [],
+            "sections": [{"title": "Kırılma", "start_seconds": 0, "description": "Işık kırılır.", "key_points": [], "quotes": []}]}
 
 client = TestClient(app)
 
@@ -51,6 +48,7 @@ def llm(monkeypatch):
     fake = FakeLLM(DETAILED)
     fake.transcript = transcript
     app.dependency_overrides[get_llm] = lambda: fake
+    app.dependency_overrides[get_summary_llm] = lambda: fake
     yield fake
     app.dependency_overrides.clear()
 
@@ -193,7 +191,7 @@ def test_summary_is_created_once(llm, oembed):
     assert (data["video_id"], data["title"], data["detailed_summary"]["overview"]) == (VID, "Işık ve gölge", DETAILED["overview"])
     assert data["summary"] is None and data["topics"] == [] and data["sets"] == []
     assert client.post("/api/videos", json={"url": f"https://youtu.be/{VID}?t=9"}).json() == data
-    assert llm.calls == SUMMARY_CALLS and len(oembed.calls) == 1
+    assert llm.calls == 1 and len(oembed.calls) == 1
     url, params, timeout = oembed.calls[0]
     assert url == "https://www.youtube.com/oembed" and params["url"] == URL and timeout <= 5
     assert client.get(f"/api/videos/{VID}").json() == data
@@ -213,7 +211,7 @@ def test_video_with_set_but_no_summary_gets_summary(llm):
     before = client.get(f"/api/videos/{VID}").json()
     assert before["detailed_summary"] is None and before["summary"] is None and before["duration_seconds"] == 100.0
     after = client.post("/api/videos", json={"url": URL}).json()
-    assert llm.calls == SUMMARY_CALLS and after["detailed_summary"]["overview"] == DETAILED["overview"] and after["duration_seconds"] == 100.0
+    assert llm.calls == 1 and after["detailed_summary"]["overview"] == DETAILED["overview"] and after["duration_seconds"] == 100.0
     assert [s["set_id"] for s in after["sets"]] == [data["set_id"]]
 
 
@@ -228,7 +226,7 @@ def test_title_failure_does_not_break_request_and_is_retried(llm, oembed, failur
     assert response.status_code == 200 and response.json()["title"] is None and response.json()["detailed_summary"]
     oembed.result = {"title": "Sonradan gelen"}
     assert client.post("/api/videos", json={"url": URL}).json()["title"] == "Sonradan gelen"
-    assert llm.calls == SUMMARY_CALLS and len(oembed.calls) == 2
+    assert llm.calls == 1 and len(oembed.calls) == 2
 
 
 def test_failed_summary_is_not_stored(llm, oembed):

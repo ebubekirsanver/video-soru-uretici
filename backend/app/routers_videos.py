@@ -13,8 +13,8 @@ from app.routers import _load_transcript
 from app.routers_common import check_not_protected, ensure_database, transcript_end
 from app.schemas import DetailedSummary, DetailedSummaryRequest, VideoRequest, VideoResponse, VideoSummary
 from app.services import store
-from app.services.detailed_summary import MAX_TOKENS, PROMPT_VERSION, build_summary
-from app.services.llm import LLMClient, LLMError, LLMNotConfigured, get_llm
+from app.services.detailed_summary import PROMPT_VERSION, build_summary
+from app.services.llm import LLMClient, LLMError, LLMNotConfigured, get_summary_llm
 from app.services.metrics import RunMetrics, error_record
 from app.services.runs import save_run
 from app.services.text_clean import clean_transcript
@@ -31,7 +31,7 @@ _finished: dict[str, int] = {}  # video başına biten üretim sayısı
 def _generate(url: str, video_id: str, endpoint: str, llm: LLMClient, regenerate: bool) -> DetailedSummary:
     """Ayrıntılı özeti üretir ve çalıştırma kaydını yazar (hatalı istekte de)."""
     m = RunMetrics()
-    record = {"prompt_version": PROMPT_VERSION, "max_tokens": MAX_TOKENS, "regenerate": regenerate}
+    record = {"prompt_version": PROMPT_VERSION, "regenerate": regenerate}
     body = VideoRequest(url=url)
     try:
         with m.stage("transcript_fetch"):
@@ -41,15 +41,14 @@ def _generate(url: str, video_id: str, endpoint: str, llm: LLMClient, regenerate
             if not transcript.segments:
                 raise HTTPException(status_code=404, detail="Temizlikten sonra özetlenecek transkript kalmadı.")
         try:
-            summary = build_summary(transcript, llm.model, m.stage, lambda purpose, item: m.track(llm, purpose, item), record)
+            with m.model_step("llm_detailed_summary", "detailed_summary_parse", "detailed_summary"):
+                summary = build_summary(transcript, m.track(llm, "detailed_summary"), record)
         except LLMNotConfigured as exc:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
         except LLMError as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc
     except HTTPException as exc:
-        # Özet aşamalarının adı, o aşamadaki çağrının amacıyla aynıdır; daha önceki hatada (transkript) amaç kullanılmaz
-        purpose = m.failed_stage if m.failed_stage in ("summary_organize", "summary_write") else "summary_extract"
-        error = error_record(exc.status_code, exc.detail, m, purpose, known_secrets=(get_settings().openai_api_key,),
+        error = error_record(exc.status_code, exc.detail, m, "detailed_summary", known_secrets=(get_settings().openai_api_key,),
                              kind=getattr(exc, "run_kind", None))
         save_run("detailed-summary", video_id, body, None, metrics=m.as_dict(), error=error, detailed_summary=record, endpoint=endpoint)
         raise
@@ -82,7 +81,7 @@ def _ensure_detailed(url: str, video_id: str, endpoint: str, llm: LLMClient, kee
 
 
 @router.post("", response_model=VideoResponse)
-def create_video(body: VideoRequest, llm: LLMClient = Depends(get_llm)) -> VideoResponse:
+def create_video(body: VideoRequest, llm: LLMClient = Depends(get_summary_llm)) -> VideoResponse:
     """Kayıtlı özeti (eski ya da ayrıntılı) döndürür; yoksa ayrıntılı özet üretip saklar.
 
     Başlık boşsa her seferinde yeniden denenir.
@@ -99,7 +98,7 @@ def create_video(body: VideoRequest, llm: LLMClient = Depends(get_llm)) -> Video
 
 @router.post("/{video_id}/summary", response_model=VideoResponse)
 def create_detailed_summary(
-    video_id: str, body: DetailedSummaryRequest = DetailedSummaryRequest(), llm: LLMClient = Depends(get_llm)
+    video_id: str, body: DetailedSummaryRequest = DetailedSummaryRequest(), llm: LLMClient = Depends(get_summary_llm)
 ) -> VideoResponse:
     """Kayıtlı videonun ayrıntılı özetini üretir; varsa ve `regenerate` istenmediyse model çağırmadan döndürür.
 

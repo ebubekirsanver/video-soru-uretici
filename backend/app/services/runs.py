@@ -82,7 +82,11 @@ RunKind = Literal["summary", "questions", "topics", "detailed-summary"]
 #    "summary_organize" / "summary_write" / "summary_check" olabilir; llm_calls[].item pencere ya da bölüm numarasıdır.
 #    Çağrılar koşut olduğu için metrics.stages'teki summary_*_ms alanları toplam çağrı süresi değil, duvar saatidir;
 #    summary_write_ms denetimi de içerir.
-RECORD_VERSION = 13
+# 14 (summary-v5): özet tek çağrı ve ayrı model. detailed_summary: model, reasoning_effort, max_tokens (tek sayı), starts,
+#    reordered, incomplete_sections, quotes[].candidates (problem), dropped_terms, announcing_phrases, transcript_punctuated;
+#    v4'ün pencere, bilgi ve denetim alanları yazılmaz. llm_calls[].purpose "detailed_summary"; akıl yürüten modelde
+#    llm_calls[].reasoning_effort ve llm_calls[].reasoning_tokens (completion_tokens'ın içindedir). item yazılmaz.
+RECORD_VERSION = 14
 
 
 def _now() -> datetime:

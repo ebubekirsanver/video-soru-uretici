@@ -181,8 +181,7 @@ export class ApiError extends Error {
 }
 
 const DEFAULT_TIMEOUT_MS = 180_000;
-// Ayrıntılı özet: 3 dakikalık parça başına bir, düzenleme için bir, bölüm başına iki model çağrısı
-// (aynı anda en çok 4). Süre videonun uzunluğuyla artar
+// Ayrıntılı özet tek model çağrısıdır, ama akıl yürüten model yanıttan önce uzun süre çalışabilir
 const SUMMARY_TIMEOUT_MS = 600_000;
 // Konu + Bloom soru üretimi: konu çıkarma, konu başına bir model çağrısı ve ilk istekte
 // BGE-M3 gömme modelinin yüklenmesi (yaklaşık 1 dakika) nedeniyle daha uzun sürer

@@ -58,7 +58,12 @@ def last_usage() -> dict | None:
 
 
 def _record_usage(usage) -> None:
-    _last_usage.set(None if usage is None else {k: getattr(usage, k, None) for k in TOKEN_FIELDS})
+    if usage is None:
+        return _last_usage.set(None)
+    details = getattr(usage, "completion_tokens_details", None)
+    # Akıl yürütme tokenları completion_tokens'ın içindedir ve çıktı fiyatından ücretlenir
+    reasoning = getattr(details, "reasoning_tokens", None)
+    _last_usage.set({k: getattr(usage, k, None) for k in TOKEN_FIELDS} | {"reasoning_tokens": reasoning})
 
 
 class LLMClient(Protocol):
@@ -73,11 +78,17 @@ class LLMClient(Protocol):
 
 
 class OpenAIClient:
-    """`LLMClient` arayüzünün OpenAI uygulaması (varsayılan: GPT-4o-mini)."""
+    """`LLMClient` arayüzünün OpenAI uygulaması (varsayılan: GPT-4o-mini).
 
-    def __init__(self, api_key: str, model: str, temperature: float = 0.2, client=None):
+    `reasoning_effort` verilmezse istek gövdesi eskisiyle bayt bayt aynıdır (ana deney bunu kullanır). Verilirse yeni
+    modellerin kuralları geçerlidir: `max_tokens` yerine `max_completion_tokens` gider, `temperature` yalnızca
+    "none" iken gönderilir. "none" değerini her model kabul etmez (ör. gpt-6.2-sol reddeder).
+    """
+
+    def __init__(self, api_key: str, model: str, temperature: float = 0.2, client=None, reasoning_effort: str | None = None):
         self.model = model
         self.temperature = temperature
+        self.reasoning_effort = reasoning_effort
         self._api_key = api_key
         # Testlerde sahte istemci verilir; gerçek istemci ilk çağrıda kurulur
         self._client = client
@@ -95,7 +106,11 @@ class OpenAIClient:
         if json_mode:
             kwargs["response_format"] = {"type": "json_object"}
         if max_tokens is not None:
-            kwargs["max_tokens"] = max_tokens
+            kwargs["max_completion_tokens" if self.reasoning_effort else "max_tokens"] = max_tokens
+        if self.reasoning_effort:
+            kwargs["reasoning_effort"] = self.reasoning_effort
+        if self.reasoning_effort in (None, "none"):
+            kwargs["temperature"] = self.temperature
         try:
             response = client.chat.completions.create(
                 model=self.model,
@@ -103,7 +118,6 @@ class OpenAIClient:
                     {"role": "system", "content": system},
                     {"role": "user", "content": user},
                 ],
-                temperature=self.temperature,
                 **kwargs,
             )
         except OpenAIError as exc:
@@ -124,3 +138,11 @@ def get_llm() -> LLMClient:
     """Ayarlara göre LLM istemcisini döndürür (FastAPI bağımlılığı olarak kullanılır)."""
     settings = get_settings()
     return OpenAIClient(api_key=settings.openai_api_key, model=settings.openai_model)
+
+
+def get_summary_llm() -> LLMClient:
+    """Yalnızca ayrıntılı özetin istemcisi (/api/videos); modeli ve akıl yürütme düzeyi ayrı ayarlardan gelir."""
+    settings = get_settings()
+    return OpenAIClient(
+        api_key=settings.openai_api_key, model=settings.summary_model, reasoning_effort=settings.summary_reasoning_effort or None
+    )

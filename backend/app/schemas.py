@@ -302,13 +302,13 @@ class SummarySection(BaseModel):
     """
 
     title: str
-    start_seconds: float = Field(description="Bölümdeki en erken bulunan alıntının zamanı; v2 / v3'te transkript bloğunun etiketi (saniye)")
+    start_seconds: float = Field(description="Transkript bloğunun etiketi (saniye); v4'te bölümdeki en erken alıntının zamanı")
     start_verified: bool = Field(description="false: başlangıç yaklaşık")
     failed: bool = False
     description: str = Field(default="", description="Boşsa yerine `facts` gösterilir")
-    facts: list[str] = Field(default=[], description="Açıklama yazılamadıysa ya da denetimden az cümle kaldıysa bölümün bilgileri")
+    facts: list[str] = Field(default=[], description="Yalnızca v4: açıklama gösterilemediyse bölümün bilgileri")
     key_points: list[str] = []
-    checked: bool | None = Field(default=None, description="Cümleler altyazıyla karşılaştırıldı mı (model değerlendirmesi); v2 / v3'te null")
+    checked: bool | None = Field(default=None, description="Yalnızca v4: cümleler altyazıyla karşılaştırıldı mı (model değerlendirmesi)")
     quote: str | None = Field(default=None, description="Transkriptteki alıntı; bulunamadıysa null")
     quote_start_seconds: float | None = None
     quote_verified: bool = False
@@ -317,7 +317,7 @@ class SummarySection(BaseModel):
 
 
 class SummaryGap(BaseModel):
-    """Bilgi çıkarma çağrısı başarısız olduğu için özette olmayan zaman aralığı."""
+    """Yalnızca v4: bilgi çıkarma çağrısı başarısız olduğu için özette olmayan zaman aralığı."""
 
     start_seconds: float
     end_seconds: float
@@ -356,7 +356,7 @@ class VideoResponse(BaseModel):
     summary_model: str | None
     topics: list[SummaryTopic] = Field(description="Eski biçimli özetin konuları")
     detailed_summary: DetailedSummary | None = Field(description="Ayrıntılı özet; henüz çıkarılmadıysa null")
-    detailed_summary_version: str | None = Field(description="Ayrıntılı özetin istem sürümü (ör. summary-v4)")
+    detailed_summary_version: str | None = Field(description="Ayrıntılı özetin istem sürümü (ör. summary-v5.1)")
     created_at: str
     sets: list[SetSummary] = Field(description="Videonun soru setleri, yeniden eskiye")
 

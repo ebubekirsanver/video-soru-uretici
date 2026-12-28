@@ -199,7 +199,7 @@ function CreateSummary({ videoId, label, regenerate = false, onReady }: CreatePr
       )}
       <p role="status">
         {busy &&
-          `Altyazıdan bilgiler çıkarılıyor, bölümler yazılıyor ve altyazıyla karşılaştırılıyor. Birkaç dakika, uzun videolarda daha çok sürebilir.${regenerate ? " Bitene kadar eski özet burada kalır." : ""}`}
+          `Özet, altyazının tamamından tek seferde yazılıyor. Birkaç dakika sürebilir.${regenerate ? " Bitene kadar eski özet burada kalır." : ""}`}
       </p>
       {timedOut ? (
         <ErrorBox

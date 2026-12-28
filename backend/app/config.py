@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     openai_model: str = "gpt-4o-mini"
     # Konu tabanlı soru üretiminde (questions-v3/v4) bir yanıtın en çok çıktı token sayısı
     question_max_tokens: int = 1000
+    # Ayrıntılı özetin modeli ayrıdır; sorular, konular, destek kontrolü ve ana deney openai_model'i kullanır.
+    # summary_reasoning_effort boşsa istek eski modellerin biçiminde gider (ör. gpt-4o-mini için)
+    summary_model: str = "gpt-6.2-sol"
+    summary_reasoning_effort: str = "medium"
     # Virgülle ayrılmış dil kodları, sırayla denenir
     transcript_languages: str = "tr,en"
     # Başarılı özet/soru yanıtları yerelde dosyaya kaydedilsin mi

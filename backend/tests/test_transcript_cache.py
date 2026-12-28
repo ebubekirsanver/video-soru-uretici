@@ -189,7 +189,7 @@ def test_api_second_request_uses_cache_and_records_source(api):
     assert len(yt.calls) == 1
     sources = sorted(r["metrics"]["transcript_source"] for r in records(api.runs_dir))
     assert sources == ["cache", "youtube"]
-    assert all(r["record_version"] == 13 for r in records(api.runs_dir))
+    assert all(r["record_version"] == 14 for r in records(api.runs_dir))
 
 
 def test_api_transcript_endpoint_also_uses_cache(api):

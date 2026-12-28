@@ -1606,3 +1606,38 @@ RAG koşulunun (AS1) altyapısı kuruldu. API, istemler, soru üretimi ve fronte
   - Model 119 bilginin 58 tanesini hiçbir bölüme koymadı; bunları kod zamana göre yerleştirdi.
   - Anlamsız cümlenin kaynağı videonun başındaki tanıtım kesiti; altyazıda da bozuk geçiyor.
 - **Sonuç:** `summary-v4` kabul edilmedi, özet deneysel durumda. Sıradaki adım özet için ayrı bir model denemek (yapılmadı).
+
+## 2026-12-28: Özet için ayrı model ve tek çağrılı akış, `summary-v5` (Görev 46)
+- **Neden:** `summary-v4` kabul edilmedi; kaydı her ara adımın yeni hata eklediğini gösterdi (düzenleme nitriti düşürdü, denetim doğru cümleyi sildi, yazma aynı bilgileri tekrarladı). Ayrıca OpenAI `gpt-4o-mini`'yi 14 Ocak 2027'de kapatıyor (https://developers.openai.com/api/docs/deprecations); özetin bu tarihten sonra da çalışması için yeni bir model gerekiyor.
+- **Karar (kullanıcı):** Yalnızca özet için ayrı model denenecek. Soru üretimi, konu çıkarma, destek kontrolü ve ana deney `gpt-4o-mini`'de kalıyor.
+- **Ne yapıldı (model):** Yeni ayarlar `SUMMARY_MODEL` (varsayılan `gpt-6-luna`) ve `SUMMARY_REASONING_EFFORT` (varsayılan `medium`). Yeni modellerin istek kuralları farklı: çıktı sınırı `max_completion_tokens` ile verilir ve akıl yürütme tokenlarını da kapsar (32.000), `temperature` yalnızca `none` düzeyinde gönderilir. `gpt-4o-mini` isteğinin gövdesi değişmedi; değişiklikten önceki baytlar testte sabit. Kayda akıl yürütme düzeyi ve token sayısı eklendi (sürüm 14).
+- **Ne yapıldı (akış):** Transkriptin tamamı bir kez verilir, özet tek yanıtta yazılır. Pencere, bilgi numarası, düzenleme ve cümle denetimi adımları kaldırıldı. İstem, videonun başındaki tanıtım kesitlerini, bölümler arası tekrarı ve kısaltılmış listeleri açıkça yasaklar.
+- **Ne yapıldı (alıntı):** Alıntının yalnızca sonu değil başı da cümle sınırında olmalı; altyazıya birebir uymayan (kırpılan) alıntı gösterilmez. Aynı cümle birden çok yerde geçiyorsa bölümün içindeki geçiş seçilir.
+- **Ne yapıldı (karşılaştırma betiği):** `backend/tools/ozet_karsilastir.py` aynı istemi birden çok video ve modelle çalıştırıp her biri için okunaklı bir dosya yazar. Varsayılan kuru çalıştırmadır.
+- **Nasıl doğrulandı:**
+  - `pytest` geçti (938 test, sahte modelle; v4'ün testleri kaldırıldı), `npm test` (14), `npm run typecheck` ve `npm run build` geçti.
+  - İki pilot videonun (biyoloji, tarih) kuru çalıştırması yapıldı; transkriptlerin ikisi de önbellekte. `gpt-6-luna` ve `gpt-6.2-sol` ile 4 çağrı, üst sınır toplam 0,73 USD (`gpt-6-luna` video başına en çok 0,018, `gpt-6.2-sol` 0,35 USD).
+- **Bilinen sınırlar:**
+  - **Yeni modeller ve `summary-v5` gerçek çağrıyla denenmedi.** İstek kuralları OpenAI belgesinden alındı; belge iki model için `temperature` ve JSON biçimi ayrıntısını tek tek yazmıyor.
+  - Açıklama, maddeler ve tanımların doğruluğunu denetleyen bir adım yok. Özet kalitesi ölçülmedi.
+  - Fiyatlar betikte 28 Aralık 2026 tarihiyle sabittir; fiyat değişirse elle güncellenir.
+
+## 2026-12-28: Özet modeli kararı ve alıntı düzeltmesi, `summary-v5.1` (Görev 47)
+- **Karşılaştırma:** `backend/tools/ozet_karsilastir.py` gerçek çağrıyla bir kez çalıştırıldı (istem `summary-v5`, iki pilot video, iki model). Dört özeti altyazılarla Claude (sohbet) karşılaştırdı.
+
+| | `gpt-6-luna:medium` | `gpt-6.2-sol:medium` |
+|---|---|---|
+| Biyoloji: süre, ücret | 41,6 sn, 0,0042 USD | 29,5 sn, 0,0429 USD |
+| Tarih: süre, ücret | 43,3 sn, 0,0046 USD | 50,0 sn, 0,0664 USD |
+| Bulunan bilgi yanlışı | 1 (tarih): "Haçlılar, yardım istedikleri Bizans'a saldırıp..."; yardımı isteyen Bizans'tı | bulunmadı |
+| Altyazıda olmayan ek | "VII. Louis" (altyazıda yalnızca "Fransa Kralı 7.") | "Bizans'ın yanında savaşan" Gürcü ve Ermeni kuvvetleri (altyazı yalnızca yenildiklerini söylüyor) |
+| Önemli eksik | Malazgirt'in tarafları ve sonucu; biyolojide yengeç ve midyenin kemosentetik bakterilerle beslendiği | bulunmadı |
+| Alıntı gösterilen bölüm | biyoloji 6/6, tarih 5/9 | biyoloji 3/6, tarih 6/11 |
+
+- **Ortak gözlem:** `summary-v2`-`v4`'te eksik kalan nitrit, demir, kükürt ve oksidasyon tanımı iki modelde de var; metinler akıcı, tanıtım kesiti özete girmemiş.
+- **Karşılaştırmanın sınırları:** Model başına video başına tek çalıştırma; sistemli ölçüm değil. Karşılaştırmayı tek değerlendirici olarak bir yapay zekâ yaptı, model adları gizli değildi. "Bulunmadı" yanlış ya da eksik olmadığını kanıtlamaz.
+- **Karar (kullanıcı onayıyla):** Özet için `gpt-6.2-sol`, `medium`. Özet video başına bir kez üretildiği için ücret farkı kabul edildi. `gpt-6-luna` `SUMMARY_MODEL` ile seçilebilir.
+- **Ne yapıldı (alıntı):** `gpt-6.2-sol` 17 bölümün 7'sinde hiç aday vermedi. Yeni istem `summary-v5.1` her bölüm için 2-3 aday ister; boş liste yalnızca bilgiyi söyleyen tam cümle yoksa verilir, kişi ya da unvan tanıtan cümle ilk aday olmaz. İstemin geri kalanı `summary-v5` ile aynı; eski dosyalar duruyor. En az sözcük sayısı 6'dan 5'e indi ("İstanbul'da bir Latin krallığı kuruyorlar" tam cümle olduğu hâlde elenmişti). Öteki alıntı denetimleri aynı.
+- **Ne yapıldı (güvenlik):** `.env.example`'da gerçek anahtar olmadığını denetleyen test eklendi; hata iletisi dosyanın içeriğini göstermez.
+- **Nasıl doğrulandı:** `pytest` (951 test, sahte modelle), `npm test` (14) ve `npm run typecheck` geçti.
+- **Bilinen sınırlar:** `summary-v5.1` gerçek çağrıyla denenmedi; alıntı sayısını artırdığı gösterilmedi. Özetin doğruluğunu denetleyen bir adım yok.
