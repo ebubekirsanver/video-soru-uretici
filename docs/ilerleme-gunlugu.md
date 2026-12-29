@@ -1713,3 +1713,11 @@ RAG koşulunun (AS1) altyapısı kuruldu. API, istemler, soru üretimi ve fronte
 
 ## 2026-12-29: Üretim tarihi 29 Aralık'a alındı (Görev 54)
 144 soru 8–12 Ocak 2027 yerine 29 Aralık 2026'da üretilecek; hazırlıklar erken tamamlandı ve bir sorun çıkarsa `gpt-4o-mini` kapanmadan önce daha fazla zaman kalması isteniyor. Karar proje öğrencisinindir: danışman 8–12 Ocak tarihlerini belirlemişti, yeni tarih kendisine üretimden önce bildirilmedi ve onayı alınmadı. Model, istem, ayarlar, videolar, üretim kodu (`ana-deney-uretim` etiketi) ve yeniden üretim kuralı değişmedi; kayıt soru üretiminden önce protokole yazıldı.
+
+## 2026-12-29: Ana deney soruları üretildi (Görev 55)
+- **Ne yapıldı:** Kullanıcı üretimden hemen önce kuru çalıştırmayı yineledi (13 denetimin hepsi geçti), sonra `experiment/ana_deney.py --calistir` ile gerçek üretimi yaptı. Başlangıç 18.46, bitiş 19.04; tek çalıştırma, `--eksik` gerekmedi. HEAD commit `7d6fb80`, üretim etiketi `ana-deney-uretim` (`5594cad`).
+- **Sonuç:** 144 konudan 140'ında soru üretildi: tam transkript 69 (3 boş yanıt), RAG 71 (1 geçersiz yanıt). Eksikler protokol gereği yeniden üretilmeyecek, analizde "üretilemeyen konu" sayılacak. Bu sayılar soru kalitesi hakkında bilgi vermez.
+- **Model sürümü:** 156 çağrının hepsinde `gpt-4o-mini-2024-07-18`. İki farklı `system_fingerprint` döndü (144 ve 12 çağrı); hangi çağrılara ait oldukları puanlama bitene kadar kayıtlar açılmadığı için incelenmedi.
+- **Saklama:** Sonuç dosyaları depo dışında. Özetleri `docs/bulgular/ana-deney/uretim-ozeti.md` dosyasında. Gizli bilgi uyarısı yok.
+- **Körleme:** Sonuç dosyaları ve üretimin yazdığı `backend/runs` kayıtları puanlama bitene kadar açılmayacak.
+- **Tarih:** Üretim, danışmanın belirlediği 8–12 Ocak 2027'den önce yapıldı; kayıt protokolün "Değişiklikler" bölümünde.

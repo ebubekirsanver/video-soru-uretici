@@ -118,9 +118,9 @@ Danışmanın Hafta-1 geri bildiriminden sonra literatür değerlendirmesi yenid
 | Güz 13–14 | Değerlendirme yönergesi, iki değerlendiriciyle pilot etiketleme ve kappa |
 | Güz 11–14 | Hafta-4 eki (danışman): üçüncü puanlayıcıyla yönergenin kısa bir okuması; en çok ayrışılan ölçütün kaydı |
 | Deneme etiketlemesi (30 Kasım – Aralık 2026) | Açılış görüşmesi ve dosyalar 30 Kasım'da WhatsApp üzerinden; iki değerlendirici 1–2 Aralık'ta puanladı ve dosyalarını teslim etti; uyum hesabı ve deneme raporu 3 Aralık'ta tamamlandı; yazılı tartışma 3–12 Aralık, 12 Aralık 2026'da teslim edildi; yönerge 2. sürüm 17–25 Aralık |
-| Ana deney üretimi (8–12 Ocak 2027) | 144 soru üretimi; Bahar 3–4'ten öne alındı (aşağıda, 2026-12-29) |
+| Ana deney üretimi (29 Aralık 2026) | Yapıldı: 144 konudan 140'ında soru üretildi. Önceki plan Bahar 3–4, sonra 8–12 Ocak 2027 (aşağıda, 2026-12-29) |
 | Bahar 1–2 | Düzeltmeler ve öğretmen onay ekranı → prototip sürüm 2 |
-| Bahar 3–4 | 144 soru üretimi buradaydı, 8–12 Ocak 2027'ye alındı |
+| Bahar 3–4 | 144 soru üretimi buradaydı; önce 8–12 Ocak 2027'ye alındı, 29 Aralık 2026'da yapıldı |
 | Bahar 5–6 | Kör insan değerlendirmesi. Hafta-4 eki (danışman): alt kümede üçüncü puanlayıcı puanlaması; alt küme kappası için bootstrap güven aralığı |
 | Bahar 7–8 | Öğrenci değerlendirmesi (SUS) |
 | Bahar 9–10 | Analizler |
@@ -174,14 +174,14 @@ Danışmanın Hafta-1 geri bildiriminden sonra literatür değerlendirmesi yenid
   - Üretim kuralları çalıştırmadan önce `docs/ana-deney-protokolu.md` dosyasına yazıldı: konu çıkarma, Bloom eşlemesi, önce tam transkript sonra RAG, yeniden deneme yalnızca hiç yanıt alınamayan teknik hatalarda, sonuç dosyalarının depo dışında tutulması ve özet değerlerinin commit'lenmesi.
   - Betik `backend/experiment/ana_deney.py`: kuru çalıştırma varsayılan; `--calistir` ile, dondurma denetimi ve diğer denetimler geçerse gerçek üretim.
   - Backend'de tek bir konunun geçersiz model yanıtı artık yalnızca o konuyu "invalid" yapıyor.
-  - **Gerçek çalıştırma 8–12 Ocak 2027'de yapılacak** (önceki plan: Bahar 3–4. haftalar).
+  - **Gerçek çalıştırma 29 Aralık 2026'da yapıldı** (önceki planlar: Bahar 3–4. haftalar, sonra 8–12 Ocak 2027).
 - **Hafta-6 geri bildirimi (2026-12-02):**
   - **Üçüncü puanlayıcı:** danışman alt kümenin eğitimde ölçme ve değerlendirme alanından bir uzmana puanlatılmasını önermişti; bu alandan bir uzmanla iletişime geçilmedi. Alt kümeyi bölümden Arş. Gör. Dr. Gürkan Kolaylı (Yönetim Bilişim Sistemleri; sayısal yöntemler, veri madenciliği, büyük veri) puanlayacak. Puanlamayı kabul etti, projeyle bağlantısı yok ve bu projenin değerlendirilmesinde yer almıyor. Karar tarihiyle kuralın "Değişiklikler" bölümüne yazıldı; kural metnindeki "alan öğretmeni" adı "üçüncü puanlayıcı" oldu (içerik değişmedi).
   - **Sınırlılık:** puanlayıcının alanı eğitimde ölçme ve değerlendirme olmadığından karşılaştırma uzman doğrulaması olarak değil, projeden bağımsız üçüncü bir puanlayıcıyla tutarlılık olarak yorumlanacak. Bloom düzeyi ve yazım hatalarında yüksek uyum etiketlerin doğruluğunu değil, yönergenin projeyi bilmeyen biri tarafından da aynı biçimde uygulanabildiğini gösterir. Alan farkı sınırlılık olarak raporlanır.
   - **Gwet AC1:** kategoriler dengesiz dağıldığında kappa yanıltıcı olabileceği için uyum raporu, deneme raporu ve üçüncü puanlayıcı uyumuna kappanın yanında ek ölçü olarak Gwet (2008) AC1 ve bootstrap güven aralığı eklendi (B = 2000, tohum 20261202). Kappa birincil ölçü olarak kaldı; var olan hesaplar değişmedi. Henüz gerçek etiket yok.
   - **Deneme etiketlemesi tarihleri:** dosyalar ve yönerge 30 Kasım 2026'da değerlendiricilere iletildi; teslim en geç 10 Aralık; yazılı tartışma 3–12 Aralık, 12 Aralık 2026'da teslim edildi (`docs/bulgular/degerlendirme-denemesi-2/README.md`).
   - **Yönergenin puanlayıcı gözüyle okunması (yapıldı, 2026-12-12):** proje öğrencisi yönergeyi okudu ve deneme sorularıyla puanlama alıştırması yaparak dört belirsizlik buldu; notlar docs/yonerge-v2-notlari.md dosyasında. Deneme sonuçlarının yorumu Hafta-8 belgesinde.
-  - **Üretimden önce (8–12 Ocak 2027):** kuru çalıştırma yapılacak (`experiment/ana_deney.py`, `--calistir` olmadan) ve ana deney protokolünde değişiklik olmadığı gösterilecek. İlk kuru çalıştırma 28 Aralık 2026'da yapıldı, denetimlerin hepsi geçti; üretimden hemen önce bir kez daha yapılacak.
+  - **Üretimden önce kuru çalıştırma (yapıldı, 2026-12-29):** plan, kuru çalıştırma yapmak (`experiment/ana_deney.py`, `--calistir` olmadan) ve ana deney protokolünde değişiklik olmadığını göstermekti; protokoldeki değişiklikler "Değişiklikler" bölümünde. İlk kuru çalıştırma 28 Aralık 2026'da yapıldı, denetimlerin hepsi geçti; 29 Aralık'ta üretimden hemen önce yinelendi, 13 denetimin hepsi geçti.
 - **Hafta-7 geri bildirimi, Aralık sonu işleri:**
   - **Ham veri kuralları:** ana deney protokolüne yazıldı (2026-12-12).
   - **Dosya biçimi denetimi ve teslim kaydı (kod ve testler):** yapıldı (2026-12-12).
@@ -190,13 +190,14 @@ Danışmanın Hafta-1 geri bildiriminden sonra literatür değerlendirmesi yenid
 - **Hafta-8 geri bildirimi (2026-12-16):**
   - **AS2 duyarlılık satırları (yapıldı, 2026-12-28; plan: Bahar 5–6, puanlamadan önce):** deneme raporuna eklenen duyarlılık satırları (ayrışan sorularda ortak karar, yalnız değerlendirici A, yalnız değerlendirici B, iki etiketten yüksek olan) ana deneyin AS2 analizinde (`backend/evaluation/analysis.py`) de veriliyor; Hatırlama dışı hedefler ve ortak kararın yönü de eklendi. İki değerlendiricinin dosyaları `--degerlendirici-a` ve `--degerlendirici-b` ile verilir. Gerçek etiketle çalıştırılmadı.
 - **Üretimin öne alınması (2026-12-29):**
-  - **Karar:** 144 soru 8–12 Ocak 2027'de, `ana-deney-uretim` git etiketindeki kodla bir kez üretilecek. OpenAI `gpt-4o-mini` modelini 14 Ocak 2027'de kapatıyor; danışman 29 Aralık 2026 tarihli geri bildiriminde onayladı. Kayıt: `docs/ana-deney-protokolu.md`, "Değişiklikler". Puanlama Bahar döneminde kalıyor.
+  - **Karar:** 144 sorunun 8–12 Ocak 2027'de, `ana-deney-uretim` git etiketindeki kodla bir kez üretilmesi kararlaştırıldı. OpenAI `gpt-4o-mini` modelini 14 Ocak 2027'de kapatıyor; danışman 29 Aralık 2026 tarihli geri bildiriminde onayladı. Kayıt: `docs/ana-deney-protokolu.md`, "Değişiklikler". Puanlama Bahar döneminde kalıyor.
   - **Yönerge 2. sürüm** 29 Aralık 2026'da donduruldu (son tarih 5 Ocak 2027 idi); özet değerleri `docs/ana-deney-protokolu.md`'de, git etiketi `yonerge-v2` 29 Aralık 2026'da atıldı (`5594cad`).
   - **Kitap okuması (20 Ocak 2027'den önce):** proje öğrencisi, olumsuz kök kuralının dayandığı Anderson ve Krathwohl (2001) bölümünü okuyacak; dondurma tarihinde okunmamıştı. Sayfa numarası farklı çıkarsa yönerge değişmez, protokole tarihli not eklenir; kuralla çelişki bulunursa danışmana sorulur.
   - **20 Ocak 2027'ye kadar** yeni özellik eklenmeyecek.
   - **Paylaşım modu** üretim bitene kadar kullanılmayacak; sonra ayrı bir OpenAI projesi, ayrı anahtar ve harcama sınırıyla kullanılacak.
   - **İstem iyileştirme deneyi** ana deneyden sonra başka bir modelle yapılacağı için sonuçları ana deneyle doğrudan karşılaştırılamaz.
   - **Üretim etiketi:** üretim kodu 29 Aralık'ta `ana-deney-uretim` etiketiyle işaretlendi (`5594cad`), etiketteki kuru çalıştırmada 13 denetimin hepsi geçti.
+  - **Üretim yapıldı (29 Aralık 2026):** danışman 8–12 Ocak'ı belirlemişti; proje öğrencisi tarihi öne aldı (protokol, "Değişiklikler"). 144 konudan 140'ında soru üretildi (tam transkript 69, RAG 71); eksikler yeniden üretilmeyecek, analizde "üretilemeyen konu" sayılacak.
 - **İstem (2026-11-04):** Pilot 2'den sonra ana deney istemi `questions-v3` olarak donduruldu (git etiketi `istem-v3-ana-deney`); `questions-v4` kullanılmayacak. Gerekçe: docs/bulgular/pilot-2/pilot-2.md, "Karar".
 
 ### İkincil deneyler
