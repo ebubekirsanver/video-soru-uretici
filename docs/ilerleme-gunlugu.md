@@ -1680,3 +1680,17 @@ RAG koşulunun (AS1) altyapısı kuruldu. API, istemler, soru üretimi ve fronte
   - `-Yerel` sahte modelle: dört ekran 1440 ve 390 pikselde açıldı, oynatıcı yüklendi.
   - Bu denemeler betiğin, portu (3100) ve veri klasörü değiştirilmiş kopyasıyla yapıldı; çünkü kullanıcının boş Funnel denemesi açıktı ve 3000'e bakıyordu. Asıl betik gerçek Tailscale'de yalnızca bu ayarı görüp durmasına kadar çalıştırıldı.
 - **Bilinen sınırlar:** Betik gerçek Funnel ile açılıp kapatılmadı; telefondan erişim denenmedi. Pencere çarpıdan kapatılırsa kapanış denetimi çalışmaz.
+
+## 2026-12-29: Ana deney üretimine hazırlık (Görev 51)
+- **Neden:** OpenAI `gpt-4o-mini` modelini 14 Ocak 2027'de kapatıyor. Danışman 144 sorunun 8–12 Ocak'ta üretilmesini 29 Aralık'ta onayladı. Üretim bir kez yapılabileceği için kaydı eksiksiz olmalı. Bu görevde gerçek üretim yapılmadı, etiket atılmadı.
+- **Ne yapıldı (model sürümü):** Her model çağrısının kaydına yanıtın bildirdiği `response_model` ve `system_fingerprint` yazılıyor; kesilen, boş ve yapısı bozuk yanıtlarda da, yanıt gelmediyse null. Kayıt sürümü 15. OpenAI'a giden istek ve API yanıtları değişmedi.
+- **Ne yapıldı (denetimler):** `--calistir`, kod `ana-deney-uretim` etiketindekiyle aynı değilse, commit'lenmemiş ya da izlenmeyen üretim kodu varsa, paylaşım modu açıksa ya da API anahtarı boşsa başlamıyor. Etiketten sonraki belge commit'leri engel değil.
+- **Ne yapıldı (kayıt):** Kuru çalıştırma çıktısı commit, etiket, istem ve transkript özetleri, ayarlar, paket sürümleri ve her denetimin sonucunu tek başına gösteriyor. Etiket, paket sürümleri, transkript özeti ve görülen model sürümleri sonuç dosyasına; transkript özeti dışındakiler üretim zamanlarıyla birlikte `uretim-ozeti.md`'ye yazılıyor.
+- **Ne yapıldı (beklenmeyen model):** Yanıtı `gpt-4o-mini` dışında bir model verirse yanıt saklanıyor, üretim sonraki istekten önce duruyor.
+- **Yolda bulunan (körleme):** Üretim konsolu soru metni gösterebiliyordu: tekrar olarak atılan sorunun uyarısı sorunun metnini taşıyordu, istek doğrulama ve beklenmeyen hata metinleri de içerik taşıyabilirdi. Betik artık bunları metinsiz yazıyor; ayrıntı sonuç dosyasında ve çalıştırma kaydında duruyor.
+- **Görevde yazmayan karar:** `--eksik` ile sürdürmede önbellekteki transkript ilk çalıştırmadakinden farklıysa üretim durur; yoksa iki koşul farklı metinle üretilebilirdi.
+- **Nasıl doğrulandı:**
+  - `pytest` geçti (1032 test). Etiket denetimleri geçici, gerçek bir git deposunda sınandı.
+  - Uçtan uca: deponun geçici kopyasında, etiketten sonra bir belge commit'i varken, sahte ağ katmanı, sahte gömme ve sahte transkriptlerle 12 video üretildi (156 çağrı). Tekrar eden soru konsola metinsiz yazıldı. Kopyada koda bir satır eklenince betik istek atmadan durdu.
+  - Kuru çalıştırma gerçek önbellekle yapıldı: 12 transkript önbellekte. 13 denetimin 3'ü geçmedi (etiket yok, etiketle karşılaştırılamadı, bu görevin değişiklikleri commit'lenmemiş); bu aşamada beklenen sonuç.
+- **Bilinen sınırlar:** Gerçek OpenAI yanıtıyla denenmedi. OpenAI `system_fingerprint` döndürmezse alan null kalır. Beklenmeyen modelden sonra `--eksik` ile sürdürme engellenmez, karar kullanıcınındır; saklanan yanıtın model sürümü sonuç dosyasında ve özette görünür.

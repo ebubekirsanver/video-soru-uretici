@@ -375,10 +375,10 @@ def test_run_record(llm, runs):
     llm.complete = complete
     response = client.post("/api/videos", json={"url": URL})
     (record,) = runs()
-    assert (record["record_version"], record["endpoint"], record["outcome"]) == (14, "/api/videos", "ok")
+    assert (record["record_version"], record["endpoint"], record["outcome"]) == (15, "/api/videos", "ok")
     (call,) = record["metrics"]["llm_calls"]
     assert call.pop("ms") >= 0 and call == {"purpose": "detailed_summary", "model": "fake-model", "ok": True, "prompt_tokens": 100, "completion_tokens": 50,
-                                          "total_tokens": 150, "reasoning_effort": "medium", "reasoning_tokens": 30}
+                                          "total_tokens": 150, "reasoning_effort": "medium", "reasoning_tokens": 30, "response_model": None, "system_fingerprint": None}
     assert {"llm_detailed_summary_ms", "detailed_summary_parse_ms"} <= set(record["metrics"]["stages"])
     detail = record["detailed_summary"]
     assert (detail["prompt_version"], detail["model"], detail["reasoning_effort"], detail["max_tokens"]) == ("summary-v5.1", "fake-model", "medium", MAX_TOKENS)

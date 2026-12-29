@@ -5,7 +5,7 @@ import httpx
 import pytest
 from openai import OpenAI, OpenAIError
 
-from app.services.llm import LLMError, LLMNotConfigured, LLMTruncated, OpenAIClient, last_usage, reset_usage
+from app.services.llm import LLMError, LLMNotConfigured, LLMTruncated, OpenAIClient, last_response_info, last_usage, reset_usage
 
 
 class FakeCompletions:
@@ -133,3 +133,62 @@ def test_reasoning_tokens_are_recorded_even_when_truncated():
     with pytest.raises(LLMTruncated):
         llm.complete("s", "u", max_tokens=900)
     assert last_usage()["reasoning_tokens"] == 900
+
+
+# --- Yanıtın bildirdiği model sürümü ---------------------------------------------------------
+
+
+class SequenceCompletions:
+    """Sırayla verilen yanıtları döndürür; istisna ise fırlatır."""
+
+    def __init__(self, *events):
+        self.events = list(events)
+
+    def create(self, **kwargs):
+        event = self.events.pop(0)
+        if isinstance(event, Exception):
+            raise event
+        return event
+
+
+def answer(content="yanıt", finish_reason="stop", **info):
+    choice = SimpleNamespace(message=SimpleNamespace(content=content), finish_reason=finish_reason)
+    return SimpleNamespace(choices=[choice], usage=None, **info)
+
+
+SNAPSHOT = {"response_model": "gpt-4o-mini-2024-07-18", "system_fingerprint": "fp_abc"}
+NO_INFO = {"response_model": None, "system_fingerprint": None}
+
+
+@pytest.mark.parametrize("response, error", [
+    (answer(model="gpt-4o-mini-2024-07-18", system_fingerprint="fp_abc"), None),
+    (answer("kes", "length", model="gpt-4o-mini-2024-07-18", system_fingerprint="fp_abc"), LLMTruncated),
+    (answer("", model="gpt-4o-mini-2024-07-18", system_fingerprint="fp_abc"), LLMError),
+])
+def test_response_model_recorded_for_ok_truncated_and_empty(response, error):
+    llm = OpenAIClient(api_key="test", model="gpt-4o-mini", client=make_client(SequenceCompletions(response)))
+    if error:
+        with pytest.raises(error):
+            llm.complete("s", "u", max_tokens=1000)
+    else:
+        llm.complete("s", "u", max_tokens=1000)
+    assert last_response_info() == SNAPSHOT
+
+
+def test_response_model_does_not_leak_to_next_call():
+    llm = OpenAIClient(api_key="test", model="gpt-4o-mini", client=make_client(SequenceCompletions(
+        answer(model="gpt-4o-mini-2024-07-18", system_fingerprint="fp_abc"),
+        OpenAIError("bağlantı"),
+        answer(model="gpt-4o-mini-2024-07-18", system_fingerprint="fp_abc"),
+        answer(model="gpt-4o-mini-2024-07-18", system_fingerprint=None),
+        answer(),
+    )))
+    llm.complete("s", "u")
+    with pytest.raises(LLMError):
+        llm.complete("s", "u")
+    assert last_response_info() == NO_INFO  # yanıt gelmedi
+    llm.complete("s", "u")
+    llm.complete("s", "u")
+    assert last_response_info() == {**SNAPSHOT, "system_fingerprint": None}
+    llm.complete("s", "u")
+    assert last_response_info() == NO_INFO

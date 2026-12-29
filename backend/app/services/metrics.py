@@ -18,7 +18,7 @@ import time
 from contextlib import contextmanager
 from typing import Literal
 
-from app.services.llm import TOKEN_FIELDS, LLMClient, LLMNotConfigured, last_usage, reset_usage
+from app.services.llm import TOKEN_FIELDS, LLMClient, LLMNotConfigured, last_response_info, last_usage, reset_usage
 
 Purpose = Literal["summary", "questions", "support", "topics", "detailed_summary"]
 
@@ -146,6 +146,8 @@ class TrackedLLM:
                         "model": self.model,
                         "ok": ok,
                         **{k: usage.get(k) for k in TOKEN_FIELDS},
+                        # Yanıtın bildirdiği model sürümü ve parmak izi; yanıt gelmediyse None
+                        **last_response_info(),
                         # Yalnızca akıl yürüten modelde; öteki çağrıların kaydı değişmez
                         **({"reasoning_effort": self.reasoning_effort, "reasoning_tokens": usage.get("reasoning_tokens")}
                            if self.reasoning_effort else {}),

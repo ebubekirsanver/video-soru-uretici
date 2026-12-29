@@ -469,3 +469,43 @@ def test_load_run_v1_record_defaults():
     old = Path(__file__).resolve().parents[2] / "docs" / "bulgular" / "asama-6-test-2-tarih.json"
     record = runs.load_run(old)
     assert record["outcome"] == "ok" and record["metrics"] is None and record["error"] is None
+
+
+# --- Model sürümü (kayıt sürümü 15) -----------------------------------------------------------
+
+
+def test_response_model_written_per_call(setup, runs_dir):
+    """Başarılı, kesilen, boş, yapısı bozuk ve yanıtsız çağrılar art arda: her biri kendi değerini taşır."""
+    def reply(content, fingerprint, finish="stop"):
+        choice = SimpleNamespace(message=SimpleNamespace(content=content), finish_reason=finish)
+        return SimpleNamespace(choices=[choice], usage=None, model="gpt-4o-mini-2024-07-18", system_fingerprint=fingerprint)
+
+    good = json.dumps({"questions": [question("Soru?", "kabarcık sıralaması komşu elemanları karşılaştırır")]}, ensure_ascii=False)
+    events = [reply(good, "fp_1"), reply("{", "fp_2", "length"), reply("", "fp_3"), reply("JSON değil", None), OpenAIError("bağlantı")]
+
+    class Completions:
+        def create(self, **kwargs):
+            event = events.pop(0)
+            if isinstance(event, Exception):
+                raise event
+            return event
+
+    setup(make_llm(Completions()))
+    r = client.post("/api/questions", json={
+        "url": VID, "context_mode": "full", "topics": [f"Konu {i}" for i in range(5)], "bloom_levels": ["Hatırlama"] * 5})
+    assert r.status_code == 502 and "response_model" not in r.text and "fingerprint" not in r.text
+    _, record = only_record(runs_dir)
+    model = "gpt-4o-mini-2024-07-18"
+    assert record["record_version"] == 15
+    assert [(c["ok"], c["response_model"], c["system_fingerprint"]) for c in record["metrics"]["llm_calls"]] == [
+        (True, model, "fp_1"), (False, model, "fp_2"), (False, model, "fp_3"), (True, model, None), (False, None, None)]
+
+
+@pytest.mark.parametrize("version", [4, 10, 14])
+def test_older_records_without_response_model_still_load(tmp_path, version):
+    call = {"purpose": "questions", "ms": 1.0, "model": "gpt-4o-mini", "ok": True}
+    path = tmp_path / "eski.json"
+    path.write_text(json.dumps({"record_version": version, "endpoint": "/api/questions", "request": {}, "response": {},
+                                "metrics": {"stages": {}, "llm_calls": [call]}}), encoding="utf-8")
+    record = runs.load_run(path)
+    assert record["record_version"] == version and record["metrics"]["llm_calls"] == [call]

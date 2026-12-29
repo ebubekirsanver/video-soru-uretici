@@ -1,5 +1,7 @@
 # Paylaşım modu (2-3 kişilik geçici deneme)
 
+**Ana deney üretimi bitene ve uretim-ozeti.md depoya girene kadar bu betik çalıştırılmaz.**
+
 Uygulamayı kendi bilgisayarınızdan birkaç tanıdığınıza açar. Bilgisayar kapanınca, uykuya geçince ya da betik durunca deneme de kapanır. **Kalıcı yayın değildir.**
 
 ## Başlatma

@@ -2,7 +2,10 @@
 
 import hashlib
 import json
+import logging
 import re
+import subprocess
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -12,6 +15,7 @@ from app.config import get_settings
 from app.main import app
 from app.services.bloom import seeded_mapping
 from app.services.embeddings import get_embedder_provider
+from app.services import llm as llm_module
 from app.services.llm import LLMCallError, get_llm
 from app.services.prompts import load_prompt
 from app.services.retrieval import TranscriptIndex, get_index_provider
@@ -24,6 +28,10 @@ from experiment import ana_deney as ad
 VIDEOS = ad.load_videos()
 SENTENCE = "hücre zarı seçici geçirgendir ve madde alışverişini düzenler"
 TOPICS_SYSTEM = load_prompt("topics_v1_system.txt")
+
+
+SNAPSHOT = "gpt-4o-mini-2024-07-18"
+CLEAN_GIT = ad.GitState("abc1234", "tag5678")
 
 
 def call_error(code):
@@ -47,8 +55,15 @@ class FakeLLM:
         self.question_events = []  # sıradaki soru çağrıları: None (normal), istisna ya da metin
         self.override = None  # konu -> yanıt metni (None ise normal)
         self.calls = []
+        self.response_models = []  # sıradaki yanıtların bildirdiği model sürümleri; boşsa SNAPSHOT
 
     def complete(self, system, user, json_mode=False, max_tokens=None):
+        text = self._answer(system, user)  # istisna olursa yanıt yoktur, sürüm yazılmaz
+        model = self.response_models.pop(0) if self.response_models else SNAPSHOT
+        llm_module._last_response.set({"response_model": model, "system_fingerprint": "fp_test"})
+        return text
+
+    def _answer(self, system, user):
         if system == TOPICS_SYSTEM:
             self.calls.append(("topics", None))
             n = self.topic_counts.pop(0) if self.topic_counts else 6
@@ -95,7 +110,9 @@ def env(monkeypatch, tmp_path):
     get_settings.cache_clear()
     for _, video_id in VIDEOS:
         write_cached(Transcript(video_id, "tr", True, [Segment(f"{SENTENCE} {i}", i * 10.0, 10.0) for i in range(5)]), ["tr"])
-    monkeypatch.setattr(ad, "git_state", lambda: ("abc1234", []))
+    monkeypatch.setattr(ad, "git_state", lambda: CLEAN_GIT)
+    monkeypatch.setenv("OPENAI_API_KEY", "test-anahtari")
+    get_settings.cache_clear()
     llm = FakeLLM()
     index = TranscriptIndex(FakeEmbedder(), path=tmp_path / "chroma")
     app.dependency_overrides[get_llm] = lambda: llm
@@ -180,7 +197,7 @@ def test_missing_transcript_stops_before_requests(env, capsys):
 
 
 def test_dirty_app_tree_and_save_runs_and_languages_checked(env, monkeypatch):
-    monkeypatch.setattr(ad, "git_state", lambda: ("abc1234", [" M backend/app/routers.py"]))
+    monkeypatch.setattr(ad, "git_state", lambda: ad.GitState("abc1234", "tag5678", uncommitted=[" M backend/app/routers.py"]))
     monkeypatch.setenv("SAVE_RUNS", "false")
     monkeypatch.setenv("TRANSCRIPT_LANGUAGES", "tr,en")
     get_settings.cache_clear()
@@ -360,6 +377,11 @@ def test_full_production_export_and_summary(env, tmp_path):
     for p in paths:
         assert f"| {p.name} | `{hashlib.sha256(p.read_bytes()).hexdigest()}` |" in summary
     assert "Toplam soru: 144." in summary and "abc1234" in summary
+    assert "`ana-deney-uretim` (tag5678)" in summary and f"| {SNAPSHOT} | fp_test | 156 |" in summary
+    data = [load(p) for p in paths]
+    assert f"- Başlangıç: {min(d['started_at'] for d in data)}" in summary
+    assert f"- Bitiş: {max(d['finished_at'] for d in data)}" in summary
+    assert all(f"{name} {version}" in summary for name, version in ad.package_versions().items())
     assert "hakkında hangisi doğrudur" not in summary and "Konu 1" not in summary  # soru ve konu metni yok
     assert f"## Gizli bilgi uyarıları ({ad.WARNINGS_FIELD})\n\nÜretimi durdurmayan" in summary and "Yok." in summary
     assert all(load(p)[ad.WARNINGS_FIELD] == [] for p in paths)
@@ -382,3 +404,220 @@ def test_summary_lists_secret_warnings(env):
     assert "| Dosya | Alan | Desen |" in summary and "| e-posta |" in summary
     assert f"| {VIDEOS[0][0]}-{VIDEOS[0][1]}.json | `runs.full." in summary
     assert "ornek@example.com" not in summary
+
+
+# --- Üretim etiketi (geçici, gerçek git deposu) ---------------------------------------------------
+
+
+@pytest.fixture
+def repo(tmp_path, monkeypatch):
+    root = tmp_path / "depo"
+
+    def git(*args):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false",
+                        "-c", "tag.gpgsign=false", *args], cwd=root, check=True, capture_output=True)
+
+    def write(path, text):
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).write_text(text, encoding="utf-8")
+
+    root.mkdir()
+    git("init")
+    for path in ("backend/app/a.py", "backend/experiment/b.py", ad.PRODUCTION_PATHS[2], "docs/gunluk.md"):
+        write(path, "ilk\n")
+    git("add", ".")
+    git("commit", "-m", "ilk")
+    monkeypatch.setattr(ad, "REPO_ROOT", root)
+    return SimpleNamespace(git=git, write=write)
+
+
+def test_missing_tag(repo):
+    state = ad.git_state()
+    assert state.commit and state.tag_commit is None and state.uncommitted == []
+    repo.git("branch", ad.PRODUCTION_TAG)  # aynı adlı dal etiket yerine geçmez
+    assert ad.git_state().tag_commit is None
+
+
+def test_docs_only_commit_after_tag_is_accepted(repo):
+    repo.git("tag", "-a", ad.PRODUCTION_TAG, "-m", "x")  # açıklamalı etikette de commit'in kimliği alınır
+    tagged = ad.git_state()
+    assert tagged.tag_commit == tagged.commit
+    repo.write("docs/gunluk.md", "ikinci\n")
+    repo.git("commit", "-am", "belge")
+    repo.write("docs/not.md", "commit'lenmemiş belge\n")
+    state = ad.git_state()
+    assert state.commit != state.tag_commit == tagged.commit and state.changed == state.uncommitted == []
+
+
+@pytest.mark.parametrize("path", ["backend/app/a.py", "backend/experiment/b.py", ad.PRODUCTION_PATHS[2]])
+def test_code_different_from_tag_is_found(repo, path):
+    repo.git("tag", ad.PRODUCTION_TAG)
+    repo.write(path, "değişti\n")
+    state = ad.git_state()
+    assert state.changed == [path] and len(state.uncommitted) == 1
+    repo.git("commit", "-am", "kod")  # commit'lenmiş olması yetmez, etiketle aynı olmalı
+    state = ad.git_state()
+    assert state.changed == [path] and state.uncommitted == []
+
+
+def test_untracked_file_is_found(repo):
+    repo.git("tag", ad.PRODUCTION_TAG)
+    repo.write("backend/app/yeni/c.py", "x\n")
+    assert ad.git_state().uncommitted == ["backend/app/yeni/c.py (izlenmiyor)"]
+
+
+def test_line_ending_change_alone_is_not_a_difference(repo):
+    repo.git("config", "core.autocrlf", "true")
+    repo.git("tag", ad.PRODUCTION_TAG)
+    (ad.REPO_ROOT / "backend/app/a.py").write_bytes(b"ilk\r\n")
+    state = ad.git_state()
+    assert state.changed == state.uncommitted == []
+
+
+@pytest.mark.parametrize("state, message", [
+    (ad.GitState("abc", None), "ana-deney-uretim etiketi yok"),
+    (ad.GitState("abc", "def", changed=["backend/app/a.py"]), "etiketinden farklı: backend/app/a.py"),
+    (ad.GitState("abc", "def", uncommitted=["?? backend/app/c.py"]), "izlenmeyen dosya var: ?? backend/app/c.py"),
+])
+def test_tag_problems_stop_production_but_not_dry_run(env, monkeypatch, capsys, state, message):
+    monkeypatch.setattr(ad, "git_state", lambda: state)
+    assert run(env) == 1 and message in capsys.readouterr().out
+    assert ad.main(["--cikti", str(env["out"])]) == 0
+    out = capsys.readouterr().out
+    assert "[GEÇMEDİ]" in out and message in out
+    assert env["llm"].calls == [] and not env["out"].exists()
+
+
+@pytest.mark.parametrize("name, value, message", [("SHARE_MODE", "true", "SHARE_MODE açık"), ("OPENAI_API_KEY", " ", "OPENAI_API_KEY boş")])
+def test_share_mode_and_missing_key_stop_production(env, monkeypatch, capsys, name, value, message):
+    monkeypatch.setenv(name, value)
+    get_settings.cache_clear()
+    assert run(env) == 1 and message in capsys.readouterr().out
+    assert env["llm"].calls == [] and not env["out"].exists()
+
+
+def test_dry_run_output_is_complete_evidence(env, capsys):
+    assert ad.main(["--cikti", str(env["out"])]) == 0
+    out = capsys.readouterr().out
+    assert "HEAD commit: abc1234" in out and "ana-deney-uretim, commit tag5678" in out and "[GEÇMEDİ]" not in out
+    assert all(value in out for value in frozen.FROZEN_PROMPT_SHA256.values())
+    assert all(key in out for key in frozen.FROZEN_SETTINGS)
+    assert all(f"{name} {version}" in out for name, version in ad.package_versions().items())
+    for _, video_id in VIDEOS:
+        assert hashlib.sha256(cache_path(video_id, ["tr"]).read_bytes()).hexdigest() in out
+    assert "test-anahtari" not in out and str(env["tmp"]) not in out and "hücre zarı" not in out
+    out.encode("cp1254")  # Windows'ta çıktı dosyaya yönlendirilince bu kodlama kullanılır
+
+
+# --- Model sürümü ve yeni alanlar -----------------------------------------------------------------
+
+
+def test_new_fields_in_result_file(env):
+    _, video_id = VIDEOS[0]
+    assert run(env, "--video", video_id) == 0
+    data = load(result_file(env))
+    assert (data["production_tag"], data["production_tag_commit"]) == ("ana-deney-uretim", "tag5678")
+    assert data["packages"] == ad.package_versions() and data["packages"]["openai"] and data["python_version"]
+    assert data["transcript_sha256"] == hashlib.sha256(cache_path(video_id, ["tr"]).read_bytes()).hexdigest()
+    assert data["observed_models"] == [{"response_model": SNAPSHOT, "system_fingerprint": "fp_test", "calls": 13}]
+    assert data["runs"]["rag"]["record_summary"]["llm_calls"][0]["response_model"] == SNAPSHOT
+
+
+@pytest.mark.parametrize("before, requests, stored", [
+    (0, 1, []),  # konu çıkarma
+    (1, 2, ["full"]),
+    (12, 3, ["full", "rag"]),  # son isteğin son çağrısı
+])
+def test_unexpected_model_stops_before_next_request_and_keeps_answer(env, capsys, before, requests, stored):
+    env["llm"].response_models = [SNAPSHOT] * before + ["gpt-5-mini-2025-08-07"]
+    spy = SpyClient()
+    assert run(env, client=spy) == 1
+    assert len(spy.log) == requests and not result_file(env, 1).exists()
+    data = load(result_file(env))
+    assert data["topics"] and list(data["runs"]) == stored and data["status"] == ad.PARTIAL
+    assert "beklenmeyen model sürümü: gpt-5-mini-2025-08-07" in data["error"]["detail"]
+    assert "beklenmeyen model sürümü: gpt-5-mini-2025-08-07" in capsys.readouterr().out
+
+
+def test_unexpected_model_is_not_retried_after_technical_error(env):
+    env["llm"].response_models = [SNAPSHOT, "gpt-5-mini"]
+    env["llm"].question_events = [None, call_error(503)]  # ilk konu başka modelden yanıt aldı, ikincisi yanıtsız
+    spy = SpyClient()
+    assert run(env, client=spy) == 1 and len(spy.log) == 2
+    data = load(result_file(env))
+    assert data["runs"] == {} and "gpt-5-mini" in data["error"]["detail"]
+
+
+@pytest.mark.parametrize("calls, problem", [
+    ([{"ok": True, "response_model": SNAPSHOT}, {"ok": False, "response_model": None}], False),  # yanıtsız çağrı
+    ([{"ok": True, "response_model": None}], True),  # yanıt var, sürüm bildirilmedi
+    ([{"ok": False, "response_model": "gpt-4o"}], True),
+])
+def test_model_problem(calls, problem):
+    assert bool(ad.model_problem(calls)) is problem
+
+
+def test_eksik_adds_new_fields_to_old_file(env):
+    _, video_id = VIDEOS[0]
+    env["llm"].question_events = [None] * 6 + [call_error(400)]
+    assert run(env, "--video", video_id) == 1
+    path = result_file(env)
+    data = load(path)
+    new = ("production_tag", "production_tag_commit", "python_version", "packages", "transcript_sha256", "observed_models")
+    path.write_text(json.dumps({k: v for k, v in data.items() if k not in new}), encoding="utf-8")
+    assert run(env, "--video", video_id, "--eksik") == 0
+    data = load(path)
+    assert data["status"] == ad.COMPLETE and all(data[key] for key in new)
+    (resume,) = data["resume_info"]
+    assert resume["at"] == data["resumed_at"][0] and resume["production_tag_commit"] == "tag5678"
+    # 1 konu + 6 full + 1 yanıtsız + 6 rag
+    assert sorted((m["response_model"] or "", m["calls"]) for m in data["observed_models"]) == [("", 1), (SNAPSHOT, 13)]
+
+
+def test_eksik_refuses_changed_transcript(env, capsys):
+    _, video_id = VIDEOS[0]
+    env["llm"].question_events = [None] * 6 + [call_error(400)]
+    assert run(env, "--video", video_id) == 1
+    before, calls = result_file(env).read_bytes(), len(env["llm"].calls)
+    with cache_path(video_id, ["tr"]).open("a", encoding="utf-8") as f:
+        f.write("\n")
+    assert run(env, "--video", video_id, "--eksik") == 1
+    assert "transkript ilk çalıştırmadakiyle aynı değil" in capsys.readouterr().out
+    assert result_file(env).read_bytes() == before and len(env["llm"].calls) == calls
+
+
+# --- Konsolda içerik yok --------------------------------------------------------------------------
+
+
+def test_console_never_shows_question_topic_or_quote(env, capfd):
+    """Tekrar eden ve yapısı bozuk sorular (uyarı günlüğü), 422 ve OpenAI hata metni dahil."""
+    same = json.dumps({"questions": [{
+        "reasoning": "GİZLİGEREKÇE", "question": "GİZLİSORU nedir?", "options": ["GİZLİŞIK", "b", "c", "d"], "correct_index": 0,
+        "explanation": "GİZLİAÇIKLAMA", "source_quote": SENTENCE}]}, ensure_ascii=False)
+    broken = json.dumps({"questions": [{"question": "GİZLİSORU", "options": ["GİZLİŞIK"]}]}, ensure_ascii=False)
+    env["llm"].question_events = [same, same, broken, *[None] * 3, *[None] * 5,
+                                  LLMCallError("OpenAI çağrısı başarısız: Error code: 400 - {'error': {'message': 'GİZLİSORU', "
+                                               "'code': 'invalid_prompt'}}")]
+    # pytest kök günlükçüye kendi yakalayıcısını takar; üretimdeki gibi (yakalayıcı yok) çalışsın
+    root = logging.getLogger()
+    handlers, root.handlers = root.handlers, []
+    try:
+        assert run(env) == 1
+    finally:
+        root.handlers = handlers
+    out, err = capfd.readouterr()
+    assert "Tekrar eden soru atıldı: [...]" in out and "duplicate 1" in out
+    assert "Error code: 400, 'code': 'invalid_prompt'" in out
+    for text in ("GİZLİ", "Konu 1", "açıklama 1", SENTENCE):
+        assert text not in out + err
+    assert "GİZLİSORU" in load(result_file(env))["error"]["detail"]  # ayrıntı dosyada duruyor
+
+
+@pytest.mark.parametrize("status, error, expected", [
+    (None, "ValidationError: 1 hata input_value='GİZLİ'", "ValidationError"),
+    (422, '[{"input": "GİZLİ"}]', "HTTP 422 (ayrıntı konsola yazılmaz)"),
+    (502, "OpenAI çağrısı başarısız: Connection error.", "OpenAI çağrısı başarısız: APIConnectionError"),
+    (502, "Konu yanıtı geçerli JSON değil.", "Konu yanıtı geçerli JSON değil."),
+])
+def test_console_error(status, error, expected):
+    assert ad.console_error({"status": status, "error": error}) == expected

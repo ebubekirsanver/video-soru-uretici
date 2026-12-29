@@ -48,8 +48,26 @@ TOKEN_FIELDS = ("prompt_tokens", "completion_tokens", "total_tokens")
 _last_usage: ContextVar[dict | None] = ContextVar("last_llm_usage", default=None)
 
 
+# Son yanıtın bildirdiği model sürümü (response.model, ör. "gpt-4o-mini-2024-07-18") ve sunucu
+# yapılandırmasının parmak izi. İstenen model adı takma addır; hangi sürümün yanıt verdiğini bunlar gösterir.
+RESPONSE_FIELDS = ("response_model", "system_fingerprint")
+_last_response: ContextVar[dict | None] = ContextVar("last_llm_response", default=None)
+
+
 def reset_usage() -> None:
+    """Token ve model sürümü bilgisini siler: bir çağrının değeri sonrakine sızmasın."""
     _last_usage.set(None)
+    _last_response.set(None)
+
+
+def last_response_info() -> dict:
+    """Bu bağlamdaki son yanıtın model sürümü ve parmak izi; yanıt gelmediyse ya da bildirilmediyse None."""
+    return _last_response.get() or dict.fromkeys(RESPONSE_FIELDS)
+
+
+def _record_response(response) -> None:
+    values = (getattr(response, "model", None), getattr(response, "system_fingerprint", None))
+    _last_response.set({k: v if isinstance(v, str) else None for k, v in zip(RESPONSE_FIELDS, values)})
 
 
 def last_usage() -> dict | None:
@@ -102,6 +120,7 @@ class OpenAIClient:
 
     def complete(self, system: str, user: str, json_mode: bool = False, max_tokens: int | None = None) -> str:
         client = self._get_client()
+        _last_response.set(None)  # yanıt gelmezse önceki çağrının sürümü kalmasın
         kwargs = {}
         if json_mode:
             kwargs["response_format"] = {"type": "json_object"}
@@ -123,7 +142,9 @@ class OpenAIClient:
         except OpenAIError as exc:
             raise LLMCallError(f"OpenAI çağrısı başarısız: {exc}") from exc
 
-        # Token sayıları yalnızca ölçüm için saklanır; dönüş değeri yine metindir
+        # Token sayıları ve model sürümü yalnızca ölçüm için saklanır; dönüş değeri yine metindir. İçerik
+        # denetiminden önce yazılır: boş ya da kesilen yanıtın sürümü de kayda girer
+        _record_response(response)
         _record_usage(getattr(response, "usage", None))
         # Sınır isteyen çağrılar kesilmeyi ayırt eder; diğer çağrıların davranışı değişmez
         if max_tokens is not None and getattr(response.choices[0], "finish_reason", None) == "length":

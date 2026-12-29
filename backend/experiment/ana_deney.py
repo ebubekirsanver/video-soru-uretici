@@ -5,6 +5,10 @@ Kuru çalıştırma varsayılandır: hiçbir OpenAI isteği atılmaz, hiçbir do
 yapılır; başlamadan önce bütün denetimler (preflight) geçmelidir, biri geçmezse hiçbir istek
 atılmaz.
 
+Üretim yalnızca ana-deney-uretim git etiketindeki kodla yapılır: PRODUCTION_PATHS altındaki dosyalar
+etiketteki hâliyle aynı olmalı, commit'lenmemiş ya da izlenmeyen dosya olmamalıdır. Etiketten sonra
+yalnızca belge commit'i atılmış olması üretimi engellemez.
+
 Akış (her video için, protokol "Adımlar"): konu çıkarma (/api/topics, 6 konu; başarısızsa en
 fazla 2 kez daha) → Bloom eşlemesi (services/bloom.py, video kimliği tohumu; istekte bloom_levels
 olarak açıkça verilir) → tam transkript → RAG (/api/questions). İstekler FastAPI TestClient ile
@@ -16,6 +20,12 @@ API, OpenAI çağrı hatasını 502 ile ve "OpenAI çağrısı başarısız: ...
 olup olmadığı bu metinden TECHNICAL_* listelerine göre anlaşılır. Yanıt dönmüş bir koşul (sorular
 boş ya da geçersiz olsa bile) bir daha çalıştırılmaz. OpenAI istemcisinin kendi iç denemeleri
 (yanıt alınmadan, en fazla 2) kayda girmez.
+
+Model sürümü: her çağrının döndürdüğü response.model ve system_fingerprint kaydedilir. Sürüm
+gpt-4o-mini ile başlamıyorsa yanıt saklanır, sonraki istek atılmadan üretim durur.
+
+Konsola soru, seçenek, konu ya da alıntı metni yazılmaz (değerlendirme kör yapılacak): hata metinleri
+console_error ile kısaltılır, uygulamanın uyarı günlükleri değerleri olmadan yazılır.
 
 Transkript: seçim betiği (docs/bulgular/video-secimi/secim.py) altyazıları ["tr"] dil listesiyle
 önbelleğe aldı. Üretimde dil listesi TRANSCRIPT_LANGUAGES=tr yapılır; böylece API seçimde ölçülen
@@ -37,12 +47,17 @@ soru metni yok); bu özet elle docs/bulgular/ana-deney/ altına kopyalanıp comm
 
 import argparse
 import hashlib
+import importlib.metadata
 import json
+import logging
 import os
+import platform
 import re
 import subprocess
 import sys
+from collections import Counter
 from contextlib import contextmanager
+from dataclasses import dataclass, field as dc_field
 from datetime import datetime
 from pathlib import Path
 
@@ -52,6 +67,11 @@ SELECTION_FILE = REPO_ROOT / "docs" / "bulgular" / "video-secimi" / "secim.json"
 PROTOCOL_FILE = "docs/ana-deney-protokolu.md"
 PILOT_1_DIR = REPO_ROOT / "docs" / "bulgular" / "pilot-1"
 PILOT_2_DIR = REPO_ROOT / "docs" / "bulgular" / "pilot-2"
+
+# Üretimin yapılacağı kod: bu etiketi kullanıcı atar. Üretimi etkileyen yollar etiketle aynı olmalıdır
+PRODUCTION_TAG = "ana-deney-uretim"
+PRODUCTION_PATHS = ("backend/app", "backend/experiment", "docs/bulgular/video-secimi/secim.json")
+PACKAGES = ("openai", "chromadb", "sentence-transformers", "torch", "fastapi")
 
 # Seçim betiğinin önbelleğe yazdığı dil listesi (secim.py, LANGUAGES); üretim bununla okur
 LANGUAGES = ["tr"]
@@ -96,7 +116,14 @@ WARNINGS_FIELD = "gizli_bilgi_uyarilari"
 
 
 class ProductionError(Exception):
-    """Üretim durdu (denetim geçmedi ya da kurtarılamayan bir hata)."""
+    """Üretim durdu (denetim geçmedi ya da kurtarılamayan bir hata).
+
+    `console`: konsola yazılacak metin; hata metni soru ya da konu içerebiliyorsa ayrıca verilir.
+    """
+
+    def __init__(self, message: str, console: str | None = None):
+        super().__init__(message)
+        self.console = console or message
 
 
 class SecretFound(ProductionError):
@@ -116,6 +143,14 @@ def cached_transcript(video_id: str):
     from app.services.transcript_cache import read_cached
 
     return read_cached(video_id, LANGUAGES)
+
+
+def transcript_sha256(video_id: str) -> str | None:
+    """Önbellekteki transkript dosyasının SHA-256 değeri (dosyanın baytları; Get-FileHash ile aynı)."""
+    from app.services.transcript_cache import cache_path
+
+    path = cache_path(video_id, LANGUAGES)
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
 
 
 def word_count(transcript) -> int:
@@ -150,55 +185,112 @@ def current_settings() -> dict:
     }
 
 
-def freeze_problems() -> list[str]:
-    """a) istem özetleri, b) ayarlar dondurulmuş değerlerde mi."""
-    from app.frozen import FROZEN_PROMPT_SHA256, FROZEN_SETTINGS, prompt_hashes
+def prompt_problems() -> list[str]:
+    from app.frozen import FROZEN_PROMPT_SHA256, prompt_hashes
 
-    problems = [f"istem dosyası değişmiş: {name}" for name, value in prompt_hashes().items() if value != FROZEN_PROMPT_SHA256[name]]
+    return [f"istem dosyası değişmiş: {name}" for name, value in prompt_hashes().items() if value != FROZEN_PROMPT_SHA256[name]]
+
+
+def setting_problems() -> list[str]:
+    from app.frozen import FROZEN_SETTINGS
+
     current = current_settings()
-    problems += [f"ayar dondurulmuş değerde değil: {key} = {current[key]!r} (beklenen {value!r})"
-                 for key, value in FROZEN_SETTINGS.items() if current[key] != value]
-    return problems
+    return [f"ayar dondurulmuş değerde değil: {key} = {current[key]!r} (beklenen {value!r})"
+            for key, value in FROZEN_SETTINGS.items() if current[key] != value]
 
 
-def git_state() -> tuple[str | None, list[str]]:
-    """(commit kimliği, backend/app altındaki commit'lenmemiş değişiklikler)."""
+def freeze_problems() -> list[str]:
+    """İstem özetleri ve ayarlar dondurulmuş değerlerde mi."""
+    return prompt_problems() + setting_problems()
+
+
+@dataclass
+class GitState:
+    commit: str | None  # HEAD
+    tag_commit: str | None  # PRODUCTION_TAG'in gösterdiği commit; etiket yoksa None
+    changed: list[str] = dc_field(default_factory=list)  # PRODUCTION_PATHS altında etiketten farklı dosyalar
+    uncommitted: list[str] = dc_field(default_factory=list)  # aynı yollarda commit'lenmemiş ya da izlenmeyen dosyalar
+
+
+def git_state() -> GitState:
     def git(*args):
-        return subprocess.run(["git", *args], cwd=REPO_ROOT, capture_output=True, text=True)
+        result = subprocess.run(["git", *args], cwd=REPO_ROOT, capture_output=True, text=True, encoding="utf-8")
+        return result.returncode, [line for line in result.stdout.splitlines() if line.strip()]
 
-    head = git("rev-parse", "HEAD")
-    status = git("status", "--porcelain", "--", "backend/app")
-    commit = head.stdout.strip() if head.returncode == 0 else None
-    return commit, [line for line in status.stdout.splitlines() if line.strip()]
+    def commit_of(ref):
+        code, lines = git("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+        return lines[0].strip() if code == 0 and lines else None
+
+    tag_ref = f"refs/tags/{PRODUCTION_TAG}"
+    state = GitState(commit_of("HEAD"), commit_of(tag_ref))
+    # git status değil git diff: status, içeriği aynı ama satır sonu değişmiş dosyayı da değişmiş gösterebiliyor
+    code, modified = git("diff", "--name-only", "HEAD", "--", *PRODUCTION_PATHS)
+    code_untracked, untracked = git("ls-files", "--others", "--exclude-standard", "--full-name", "--", *PRODUCTION_PATHS)
+    state.uncommitted = modified + [f"{path} (izlenmiyor)" for path in untracked]
+    if code != 0 or code_untracked != 0:
+        state.uncommitted = ["git çalışma klasörünü okuyamadı"]
+    if state.tag_commit:
+        # Çalışma klasörü etiketle karşılaştırılır; HEAD'in etiketten ileride olması tek başına fark sayılmaz
+        code, state.changed = git("diff", "--name-only", tag_ref, "--", *PRODUCTION_PATHS)
+        if code != 0:
+            state.changed = ["git diff çalışmadı"]
+    return state
 
 
-def preflight(videos: list[tuple[str, str]], out_dir: Path) -> tuple[list[str], str | None]:
-    """--calistir öncesi denetimler (a-f ve dil listesi). Döner: (sorunlar, commit)."""
+@dataclass
+class Check:
+    name: str
+    problems: list[str]
+
+
+def names(items: list[str], limit: int = 10) -> str:
+    return ", ".join(i.strip() for i in items[:limit]) + (f" ve {len(items) - limit} dosya daha" if len(items) > limit else "")
+
+
+def run_checks(videos: list[tuple[str, str]], out_dir: Path, git: GitState) -> list[Check]:
+    """--calistir öncesi denetimlerin hepsi; sorunu olmayan denetim geçmiştir."""
     from app.config import get_settings
     from evaluation.common import InsideRepoError, check_outside_repo
 
-    problems = freeze_problems()  # a, b
-    commit, dirty = git_state()  # c
-    if commit is None:
-        problems.append("git commit kimliği okunamadı")
-    if dirty:
-        problems.append(f"backend/app altında commit'lenmemiş değişiklik var ({len(dirty)} dosya)")
-    try:  # d
-        check_outside_repo(out_dir, "Çıktı klasörü (--cikti)", "sonuç dosyaları koşul bilgisi taşır. Depo dışında bir klasör verin")
-    except InsideRepoError as exc:
-        problems.append(str(exc))
     settings = get_settings()
-    if not settings.save_runs:  # e
-        problems.append("SAVE_RUNS kapalı; her istekte bir çalıştırma kaydı gerekir")
-    if not settings.transcript_cache:
-        problems.append("TRANSCRIPT_CACHE kapalı; transkriptler önbellekten okunur")
-    if settings.transcript_language_list != LANGUAGES:
-        problems.append(f"TRANSCRIPT_LANGUAGES {','.join(LANGUAGES)} olmalı (seçimdeki önbellek); şu an "
-                        f"{','.join(settings.transcript_language_list)}")
-    missing = [video_id for _, video_id in videos if cached_transcript(video_id) is None]  # f
-    if missing:
-        problems.append(f"transkripti önbellekte olmayan video: {', '.join(missing)}")
-    return problems, commit
+    paths = ", ".join(PRODUCTION_PATHS)
+    if git.tag_commit is None:
+        tag_diff = [f"kod {PRODUCTION_TAG} etiketiyle karşılaştırılamadı (etiket yok)"]
+    else:
+        tag_diff = [f"{PRODUCTION_TAG} etiketinden farklı: {names(git.changed)}"] if git.changed else []
+    try:
+        check_outside_repo(out_dir, "Çıktı klasörü (--cikti)", "sonuç dosyaları koşul bilgisi taşır. Depo dışında bir klasör verin")
+        outside = []
+    except InsideRepoError as exc:
+        outside = [str(exc)]
+    missing = [video_id for _, video_id in videos if cached_transcript(video_id) is None]
+    languages = settings.transcript_language_list
+    return [
+        Check("istem dosyaları dondurulmuş özetlerle aynı", prompt_problems()),
+        Check("ayarlar dondurulmuş değerlerde", setting_problems()),
+        Check("git commit kimliği okundu", [] if git.commit else ["git commit kimliği okunamadı"]),
+        Check(f"{PRODUCTION_TAG} etiketi var", [] if git.tag_commit else [f"{PRODUCTION_TAG} etiketi yok"]),
+        Check(f"üretim kodu etiketle aynı ({paths})", tag_diff),
+        Check("üretim kodunda commit'lenmemiş ya da izlenmeyen dosya yok",
+              [f"commit'lenmemiş değişiklik ya da izlenmeyen dosya var: {names(git.uncommitted)}"] if git.uncommitted else []),
+        Check("çıktı klasörü depo dışında", outside),
+        Check("çalıştırma kaydı açık (SAVE_RUNS)", [] if settings.save_runs else
+              ["SAVE_RUNS kapalı; her istekte bir çalıştırma kaydı gerekir"]),
+        Check("transkript önbelleği açık (TRANSCRIPT_CACHE)", [] if settings.transcript_cache else
+              ["TRANSCRIPT_CACHE kapalı; transkriptler önbellekten okunur"]),
+        Check("transkript dil listesi seçimdekiyle aynı", [] if languages == LANGUAGES else
+              [f"TRANSCRIPT_LANGUAGES {','.join(LANGUAGES)} olmalı (seçimdeki önbellek); şu an {','.join(languages)}"]),
+        Check("transkriptlerin hepsi önbellekte", [f"transkripti önbellekte olmayan video: {', '.join(missing)}"] if missing else []),
+        Check("paylaşım modu kapalı (SHARE_MODE)", ["SHARE_MODE açık; üretim paylaşım modunda yapılmaz"] if settings.share_mode else []),
+        # Anahtarın değeri hiçbir yere yazılmaz
+        Check("OPENAI_API_KEY dolu", [] if settings.openai_api_key.strip() else ["OPENAI_API_KEY boş"]),
+    ]
+
+
+def preflight(videos: list[tuple[str, str]], out_dir: Path) -> tuple[list[str], GitState]:
+    """--calistir öncesi denetimler. Döner: (sorunlar, git durumu)."""
+    git = git_state()
+    return [p for check in run_checks(videos, out_dir, git) for p in check.problems], git
 
 
 # --- İstekler ----------------------------------------------------------------------------------
@@ -225,6 +317,75 @@ def tokens_of(calls: list[dict]) -> dict:
     prompt = sum(c.get("prompt_tokens") or 0 for c in calls)
     completion = sum(c.get("completion_tokens") or 0 for c in calls)
     return {"prompt_tokens": prompt, "completion_tokens": completion, "total_tokens": prompt + completion}
+
+
+def observed_models(calls: list[dict]) -> list[dict]:
+    """Çağrılarda görülen (response_model, system_fingerprint) çiftleri ve çağrı sayıları; yanıt gelmediyse null."""
+    counts = Counter()
+    for call in calls:
+        counts[call.get("response_model"), call.get("system_fingerprint")] += call.get("calls", 1)
+    return [{"response_model": model, "system_fingerprint": fingerprint, "calls": n}
+            for (model, fingerprint), n in sorted(counts.items(), key=lambda item: [str(v or "") for v in item[0]])]
+
+
+def model_problem(calls: list[dict]) -> str | None:
+    """Yanıtı beklenen modelin bir sürümü vermediyse nedeni. Hiç yanıt gelmeyen çağrı (teknik hata) sorun sayılmaz."""
+    from app.frozen import FROZEN_SETTINGS
+
+    expected = FROZEN_SETTINGS["openai_model"]
+    seen = {c.get("response_model") for c in calls if c.get("ok") or c.get("response_model") is not None}
+    unexpected = sorted(str(model or "bildirilmedi") for model in seen if not (model or "").startswith(expected))
+    return f"beklenmeyen model sürümü: {', '.join(unexpected)} ({expected} ile başlamalı)" if unexpected else None
+
+
+def console_error(attempt: dict) -> str:
+    """Denemenin hatasının konsola yazılacak hâli: soru, konu ya da alıntı metni içerebilecek kısımlar yazılmaz.
+
+    Tam metin sonuç dosyasında (attempts[].error) durur.
+    """
+    status, error = attempt["status"], attempt["error"] or ""
+    if status is None:  # uygulama içi istisna: metni istekten ya da yanıttan parça taşıyabilir
+        return error.split(":", 1)[0]
+    if error.startswith(LLM_CALL_PREFIX):
+        for name, text in TECHNICAL_EXCEPTIONS.items():
+            if text in error:
+                return f"OpenAI çağrısı başarısız: {name}"
+        parts = re.findall(r"Error code: \d{3}|'code': '[a-z0-9_]+'", error)
+        return "OpenAI çağrısı başarısız" + (f": {', '.join(parts)}" if parts else "")
+    if status in (200, 404, API_LLM_CALL_STATUS):  # metinler koddaki sabit iletiler
+        return error
+    return f"HTTP {status} (ayrıntı konsola yazılmaz)"
+
+
+class ConsoleLog(logging.Handler):
+    """Uyarı günlüklerini değerleri olmadan yazar: ör. tekrar eden soru uyarısı sorunun metnini taşır."""
+
+    def emit(self, record: logging.LogRecord) -> None:
+        text = re.sub(r"%[-0-9.]*[a-z]", "[...]", str(record.msg)) if record.name.split(".")[0] == "app" else f"satır {record.lineno}"
+        kind = f" ({record.exc_info[0].__name__})" if record.exc_info and record.exc_info[0] else ""
+        print(f"  [günlük] {record.levelname} {record.name}: {text}{kind}")
+
+
+@contextmanager
+def console_without_content():
+    """Üretim sürerken uygulama günlükleri konsola yalnızca ConsoleLog ile yazılır.
+
+    OpenAI ve httpx günlükleri de WARNING'e çekilir: OPENAI_LOG=debug istek gövdesini (transkript) yazardı.
+    """
+    app_logger, handler = logging.getLogger("app"), ConsoleLog(logging.WARNING)
+    clients = [logging.getLogger(name) for name in ("openai", "httpx", "httpcore")]
+    levels, propagate = [c.level for c in clients], app_logger.propagate
+    app_logger.addHandler(handler)
+    app_logger.propagate = False
+    for client in clients:
+        client.setLevel(logging.WARNING)
+    try:
+        yield
+    finally:
+        app_logger.removeHandler(handler)
+        app_logger.propagate = propagate
+        for client, level in zip(clients, levels):
+            client.setLevel(level)
 
 
 def clean_detail(text) -> str:
@@ -263,6 +424,8 @@ def post(client, path: str, body: dict) -> tuple[int | None, dict | None, dict |
         calls = (record.get("metrics") or {}).get("llm_calls") or []
         attempt["llm_calls"] = len(calls)
         attempt["tokens"] = tokens_of(calls)
+        attempt["models"] = observed_models(calls)
+        attempt["model_problem"] = model_problem(calls)
     else:
         attempt["error"] = f"tek bir yeni çalıştırma kaydı bekleniyordu, {len(new)} bulundu (SAVE_RUNS açık mı?)"
     if response.status_code != 200:
@@ -305,16 +468,48 @@ def frozen_info(commit: str | None) -> dict:
             "transcript_languages": LANGUAGES, "check_support": False}
 
 
-def new_data(field: str, video_id: str, commit: str | None) -> dict:
+def package_versions() -> dict[str, str | None]:
+    """Üretimde kullanılan paketlerin kurulu sürümleri; kurulu değilse None."""
+    versions = {}
+    for name in PACKAGES:
+        try:
+            versions[name] = importlib.metadata.version(name)
+        except importlib.metadata.PackageNotFoundError:
+            versions[name] = None
+    return versions
+
+
+def production_info(git: GitState, video_id: str) -> dict:
+    """Üretimin hangi etiket, ortam ve transkriptle yapıldığı."""
+    return {"production_tag": PRODUCTION_TAG, "production_tag_commit": git.tag_commit,
+            "python_version": platform.python_version(), "packages": package_versions(),
+            "transcript_sha256": transcript_sha256(video_id)}
+
+
+def add_resume(data: dict, git: GitState) -> None:
+    """--eksik: sürdürmenin zamanı ve ortamı eklenir; ilk çalıştırmanın değerleri değişmez."""
+    info = production_info(git, data["video_id"])
+    if data.get("transcript_sha256") not in (None, info["transcript_sha256"]):
+        raise ProductionError(f"{data['video_id']}: önbellekteki transkript ilk çalıştırmadakiyle aynı değil; "
+                              "iki koşul aynı transkriptle üretilmeli")
+    at = now()
+    data["resumed_at"] = [*data.get("resumed_at", []), at]
+    data["resume_info"] = [*data.get("resume_info", []), {"at": at, "git_commit": git.commit, **info}]
+    for key, value in info.items():
+        data.setdefault(key, value)
+
+
+def new_data(field: str, video_id: str, git: GitState) -> dict:
     return {
         "experiment": "ana-deney", "protocol": PROTOCOL_FILE, "alan": field, "video_id": video_id,
-        "url": f"https://youtu.be/{video_id}", **frozen_info(commit),
+        "url": f"https://youtu.be/{video_id}", **frozen_info(git.commit), **production_info(git, video_id),
         "started_at": now(), "finished_at": None, "status": PARTIAL, "error": None,
         "topics": None, "bloom_levels": None, "bloom_mapping_source": None,
         "attempts": {"topics": [], "full": [], "rag": []},
         # export.py'nin okuduğu biçim: runs -> etiket -> {response, topic_generation}
         "runs": {},
         "tokens": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
+        "observed_models": [],
         WARNINGS_FIELD: [],
     }
 
@@ -347,6 +542,7 @@ def save(path: Path, data: dict) -> None:
     hâli kalır); diğer desenler gizli_bilgi_uyarilari alanına yazılır."""
     totals = [a.get("tokens") for attempts in data["attempts"].values() for a in attempts if a.get("tokens")]
     data["tokens"] = {key: sum(t[key] for t in totals) for key in ("prompt_tokens", "completion_tokens", "total_tokens")}
+    data["observed_models"] = observed_models([m for attempts in data["attempts"].values() for a in attempts for m in a.get("models") or []])
     data[WARNINGS_FIELD] = secret_warnings(data)
     text = json.dumps(data, ensure_ascii=False, indent=2)
     hits = scan(text)
@@ -373,10 +569,14 @@ def extract_topics_step(client, data: dict) -> bool:
                 data["attempts"]["topics"].append(attempt)
                 data["topics"] = {"prompt_version": response["prompt_version"], "model": response["model"],
                                   "items": topics, "extraction": record.get("topic_extraction"), "record": attempt["record"]}
+                if attempt.get("model_problem"):
+                    raise ProductionError(f"konu çıkarma: {attempt['model_problem']}")
                 return True
             attempt["error"] = f"{TOPIC_COUNT}'dan farklı sayıda konu: {len(topics)}"
         data["attempts"]["topics"].append(attempt)
-        print(f"  konu çıkarma denemesi {number}: {attempt['error']}")
+        print(f"  konu çıkarma denemesi {number}: {console_error(attempt)}")
+        if attempt.get("model_problem"):
+            raise ProductionError(f"konu çıkarma: {attempt['model_problem']}")
     return False
 
 
@@ -408,7 +608,7 @@ def condition_step(client, data: dict, mode: str) -> None:
             # Yanıt döndü: koşul bir daha çalıştırılmaz; tutarlılık denetimleri yanıt saklandıktan sonra
             expected = seeded_mapping(data["video_id"], TOPIC_COUNT)
             mapping = [m["bloom_level"] for m in tg.get("bloom_mapping") or []]
-            problems = []
+            problems = [attempt["model_problem"]] if attempt.get("model_problem") else []
             if not response["prompt_version"] == tg["prompt_version"] == FROZEN_SETTINGS["prompt_version"]:
                 problems.append(f"istem sürümü {tg['prompt_version']}")
             if tg["context_mode"] != mode or tg["topics"] != texts:
@@ -418,13 +618,16 @@ def condition_step(client, data: dict, mode: str) -> None:
             if (record.get("metrics") or {}).get("transcript_source") != "cache":
                 problems.append("transkript önbellekten gelmedi")
             if problems:
-                raise ProductionError(f"{mode}: yanıt alındı ama tutarsız: {'; '.join(problems)}")
+                raise ProductionError(f"{mode}: yanıt alındı ve saklandı ama tutarsız: {'; '.join(problems)}")
             counts = tg.get("outcome_counts") or {}
             print(f"  [{mode}] " + ", ".join(f"{o} {counts.get(o, 0)}" for o in OUTCOMES))
             return
-        print(f"  [{mode}] deneme {number}: durum {status}, {'teknik hata' if attempt['technical'] else 'hata'}: {attempt['error']}")
+        print(f"  [{mode}] deneme {number}: durum {status}, {'teknik hata' if attempt['technical'] else 'hata'}: {console_error(attempt)}")
+        if attempt.get("model_problem"):
+            raise ProductionError(f"{mode}: {attempt['model_problem']}")
         if not attempt["technical"]:
-            raise ProductionError(f"{mode}: teknik olmayan hata, yeniden denenmez ({status}): {attempt['error']}")
+            raise ProductionError(f"{mode}: teknik olmayan hata, yeniden denenmez ({status}): {attempt['error']}",
+                                  console=f"{mode}: teknik olmayan hata, yeniden denenmez ({status}): {console_error(attempt)}")
     raise ProductionError(f"{mode}: teknik hata {REQUEST_RETRIES + 1} denemede de sürdü")
 
 
@@ -468,20 +671,28 @@ def process_video(client, data: dict, path: Path, created: bool) -> bool:
         data["error"] = {"type": "ProductionError", "detail": clean_detail(exc)}
         if not isinstance(exc, SecretFound):
             write()
-        print(f"  DURDU: {exc}")
+        print(f"  DURDU: {exc.console}")
         return False
 
 
 def write_summary(out_dir: Path, videos: list[tuple[str, str]]) -> Path:
     """12 video tamamlanınca: dosya adları ve SHA-256, video-koşul sonuç sayıları, toplamlar. Soru metni yok."""
     rows, counts_rows, warning_rows, commits = [], [], [], set()
+    models, starts, ends, tags, environments = [], [], [], set(), set()
     total_questions = total_tokens = 0
     for field, video_id in videos:
         path = out_dir / f"{field}-{video_id}.json"
         data = json.loads(path.read_text(encoding="utf-8"))
         rows.append(f"| {path.name} | `{hashlib.sha256(path.read_bytes()).hexdigest()}` |")
         warning_rows += [f"| {path.name} | `{w['alan']}` | {w['desen']} |" for w in data.get(WARNINGS_FIELD) or []]
-        commits.add(data["git_commit"])
+        models += data.get("observed_models") or []
+        starts.append(data["started_at"])
+        ends.append(data["finished_at"])
+        for info in (data, *data.get("resume_info", [])):
+            commits.add(info["git_commit"])
+            tags.add(f"`{info.get('production_tag')}` ({info.get('production_tag_commit')})")
+            environments.add(f"Python {info.get('python_version')}, " + ", ".join(
+                f"{name} {version or 'kurulu değil'}" for name, version in (info.get("packages") or {}).items()))
         total_tokens += data["tokens"]["total_tokens"]
         for mode in CONDITIONS:
             run = data["runs"][mode]
@@ -492,7 +703,14 @@ def write_summary(out_dir: Path, videos: list[tuple[str, str]]) -> Path:
     lines = ["# Ana deney üretim özeti", "",
              f"Protokol: `{PROTOCOL_FILE}`. Commit: {', '.join(sorted(c or 'bilinmiyor' for c in commits))}.", "",
              "Sonuç dosyaları koşul bilgisi taşıdığı için puanlama bitene kadar depo dışındadır; bu özet değerleri "
-             "dosyaların sonradan değişmediğini gösterir.", "", "## Dosyalar", "", "| Dosya | SHA-256 |", "|---|---|", *rows, "",
+             "dosyaların sonradan değişmediğini gösterir.", "",
+             "## Üretim ortamı", "", f"- Etiket: {', '.join(sorted(tags))}",
+             f"- Başlangıç: {min(starts, key=datetime.fromisoformat)}", f"- Bitiş: {max(ends, key=datetime.fromisoformat)}",
+             *(f"- Sürümler: {e}" for e in sorted(environments)), "",
+             "## Yanıt veren model sürümleri", "", "Bütün denemelerdeki model çağrıları (konu çıkarma dahil).", "",
+             "| response.model | system_fingerprint | Çağrı |", "|---|---|---|",
+             *(f"| {m['response_model'] or 'yanıt yok'} | {m['system_fingerprint'] or 'yok'} | {m['calls']} |"
+               for m in observed_models(models)), "", "## Dosyalar", "", "| Dosya | SHA-256 |", "|---|---|", *rows, "",
              "## Video-koşul sonuçları", "", "| Alan | Video | Koşul | ok | empty | invalid | duplicate | Dönen soru |",
              "|---|---|---|---|---|---|---|---|", *counts_rows, "",
              f"Toplam soru: {total_questions}. Toplam token (bütün denemeler dahil): {total_tokens}.", "",
@@ -512,12 +730,12 @@ def write_summary(out_dir: Path, videos: list[tuple[str, str]]) -> Path:
     return path
 
 
-def produce(videos: list[tuple[str, str]], out_dir: Path, client, commit: str | None, complete_missing: bool = False) -> dict:
+def produce(videos: list[tuple[str, str]], out_dir: Path, client, git: GitState, complete_missing: bool = False) -> dict:
     """Üretim; bir video durursa üretim de durur (yarım dosya yazılır, --eksik ile tamamlanır)."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     done = []
-    with no_youtube():
+    with no_youtube(), console_without_content():
         for field, video_id in videos:
             path = out_dir / f"{field}-{video_id}.json"
             if path.exists():
@@ -531,10 +749,10 @@ def produce(videos: list[tuple[str, str]], out_dir: Path, client, commit: str | 
                     continue
                 if data.get("status") == NO_TOPICS or not data.get("topics"):
                     raise ProductionError(f"{path.name}: konu çıkarılamamış; protokole göre danışmanla karar verilir.")
-                data["resumed_at"] = [*data.get("resumed_at", []), now()]
+                add_resume(data, git)
                 ok = process_video(client, data, path, created=True)
             else:
-                ok = process_video(client, new_data(field, video_id, commit), path, created=False)
+                ok = process_video(client, new_data(field, video_id, git), path, created=False)
             if not ok:
                 return {"stopped": True, "done": done}
             done.append(video_id)
@@ -578,20 +796,61 @@ def estimate() -> dict:
 
 
 def dry_run(videos: list[tuple[str, str]], out_dir: Path) -> list[str]:
-    """İstek atmaz, dosya yazmaz. Döner: --calistir öncesi denetimlerde bulunan sorunlar."""
+    """İstek atmaz, dosya yazmaz. Çıktı, üretimin hangi kod, ayar ve ortamla yapılacağını tek başına gösterir.
+
+    Yerel yol ve anahtar değeri yazılmaz. Döner: denetimlerde bulunan sorunlar.
+    """
+    from openai import DEFAULT_MAX_RETRIES
+
+    from app.frozen import FROZEN_PROMPT_SHA256, FROZEN_SETTINGS, prompt_hashes
+    from app.schemas import QuestionsRequest
+
+    def match(ok):
+        return "eşit" if ok else "FARKLI"
+
+    git = git_state()
     print("KURU ÇALIŞTIRMA: OpenAI isteği atılmaz, dosya yazılmaz.\n")
-    print(f"Videolar ({len(videos)}, {SELECTION_FILE.relative_to(REPO_ROOT).as_posix()}; önbellek dil listesi {','.join(LANGUAGES)}):")
+    print(f"Tarih: {now()}")
+    print(f"HEAD commit: {git.commit or 'okunamadı'}")
+    print(f"Üretim etiketi: {PRODUCTION_TAG}, " + (f"commit {git.tag_commit}" if git.tag_commit else "ETİKET YOK"))
+    print(f"Python: {platform.python_version()}")
+    print("Paketler: " + ", ".join(f"{name} {version or 'KURULU DEĞİL'}" for name, version in package_versions().items()))
+
+    print("\nİstem dosyaları (SHA-256, satır sonları LF; beklenen değer app/frozen.py):")
+    for name, value in prompt_hashes().items():
+        print(f"  {name:25} {value}  {match(value == FROZEN_PROMPT_SHA256[name])}")
+    current = current_settings()
+    print("\nDondurulmuş ayarlar (etkin değer / beklenen):")
+    for key, value in FROZEN_SETTINGS.items():
+        print(f"  {key:25} {current[key]} / {value}  {match(current[key] == value)}")
+    print("\nÖteki üretim ayarları:")
+    print(f"  transkript dil listesi    {','.join(LANGUAGES)}")
+    print(f"  transkript biçimi         {QuestionsRequest.model_fields['transcript_mode'].default}")
+    print(f"  koşul sırası              {', '.join(CONDITIONS)}; video başına {TOPIC_COUNT} konu, konu başına 1 soru")
+    print("  destek kontrolü           kapalı")
+    print(f"  konu çıkarma              en fazla {TOPIC_RETRIES} kez daha denenir")
+    print(f"  teknik hata               video-koşul isteği en fazla {REQUEST_RETRIES} kez daha denenir")
+    print(f"  OpenAI istemcisi          kendi içinde en fazla {DEFAULT_MAX_RETRIES} kez daha dener (kayda girmez)")
+
+    print(f"\nVideolar ({len(videos)}, {SELECTION_FILE.relative_to(REPO_ROOT).as_posix()}; önbellek dil listesi {','.join(LANGUAGES)}; "
+          "önbellek dosyasının SHA-256 değeri):")
     for field, video_id in videos:
         transcript = cached_transcript(video_id)
-        state = f"önbellekte, {word_count(transcript)} kelime" if transcript else "ÖNBELLEKTE YOK"
+        state = f"önbellekte, {word_count(transcript)} kelime, {transcript_sha256(video_id)}" if transcript else "ÖNBELLEKTE YOK"
         print(f"  {field:10} {video_id}  {state}")
-    problems, commit = preflight(videos, out_dir)
-    print(f"\nCommit: {commit or 'okunamadı'}")
+
     freeze = freeze_problems()
-    print("Dondurma denetimi: " + ("geçti (istem özetleri ve ayarlar dondurulmuş değerlerde)" if not freeze else "; ".join(freeze)))
-    print("--calistir öncesi denetimler: " + ("hepsi geçti" if not problems else ""))
-    for problem in problems:
-        print(f"  - {problem}")
+    print("\nDondurma denetimi: " + ("geçti (istem özetleri ve ayarlar dondurulmuş değerlerde)" if not freeze else "; ".join(freeze)))
+    checks = run_checks(videos, out_dir, git)
+    problems = [p for check in checks for p in check.problems]
+    print("--calistir öncesi denetimler:")
+    for check in checks:
+        print(f"  [{'GEÇMEDİ' if check.problems else 'geçti'}] {check.name}")
+        for problem in check.problems:
+            print(f"      - {problem}")
+    failed = sum(1 for check in checks if check.problems)
+    print("Sonuç: " + (f"{len(checks)} denetimin {failed} tanesi geçmedi; bu durumda --calistir hiçbir istek atmaz"
+                       if failed else f"{len(checks)} denetimin hepsi geçti"))
     e = estimate()
     print(f"\nTahmin (pilot 2 questions-v3 ve pilot 1 konu çıkarma ortalamalarıyla; örnek sayısı {e['samples']}):")
     print(f"  {e['api_requests']} API isteği ({e['videos']} video × konu çıkarma + 2 koşul), yaklaşık {e['llm_calls']} model çağrısı "
@@ -626,7 +885,7 @@ def main(argv: list[str] | None = None, client=None) -> int:
     if not args.calistir:
         dry_run(videos, args.cikti)
         return 0
-    problems, commit = preflight(videos, args.cikti)
+    problems, git = preflight(videos, args.cikti)
     if problems:
         print("Denetimler geçmedi; hiçbir istek atılmadı:")
         for problem in problems:
@@ -639,9 +898,9 @@ def main(argv: list[str] | None = None, client=None) -> int:
 
         client = TestClient(app)
     try:
-        result = produce(videos, args.cikti, client, commit, args.eksik)
+        result = produce(videos, args.cikti, client, git, args.eksik)
     except ProductionError as exc:
-        print(f"Hata: {exc}")
+        print(f"Hata: {exc.console}")
         return 1
     return 1 if result["stopped"] else 0
 

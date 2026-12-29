@@ -86,7 +86,9 @@ RunKind = Literal["summary", "questions", "topics", "detailed-summary"]
 #    reordered, incomplete_sections, quotes[].candidates (problem), dropped_terms, announcing_phrases, transcript_punctuated;
 #    v4'ün pencere, bilgi ve denetim alanları yazılmaz. llm_calls[].purpose "detailed_summary"; akıl yürüten modelde
 #    llm_calls[].reasoning_effort ve llm_calls[].reasoning_tokens (completion_tokens'ın içindedir). item yazılmaz.
-RECORD_VERSION = 14
+# 15 (ana deney üretimi): + metrics.llm_calls[].response_model ve llm_calls[].system_fingerprint (OpenAI yanıtının
+#    model ve system_fingerprint alanları; yanıt gelmediyse ya da bildirilmediyse null).
+RECORD_VERSION = 15
 
 
 def _now() -> datetime:
