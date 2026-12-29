@@ -27,7 +27,8 @@ SHEET_GUIDE = "Yönerge"
 SHEET_FLAWS = "Yazım maddeleri"
 TRANSCRIPT_PREFIX = "T-"
 # Değerlendirme yönergesi: metni Excel'in Yönerge sayfasına, Bölüm 4 tablosu "Yazım maddeleri" sayfasına
-# yazılır (export --yonerge). 2026-12-14'ten beri varsayılan 2. sürüm (taslak); deneme dosyaları v1 ile üretildi.
+# yazılır (export --yonerge). 2026-12-14'ten beri varsayılan 2. sürüm (29 Aralık 2026'da
+# donduruldu, guide_freeze.py); deneme dosyaları v1 ile üretildi.
 GUIDE_FILE = REPO_ROOT / "docs" / "degerlendirme-yonergesi-v2.md"
 GUIDE_FILE_V1 = REPO_ROOT / "docs" / "degerlendirme-yonergesi-v1.md"
 

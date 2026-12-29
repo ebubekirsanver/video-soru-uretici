@@ -1,6 +1,6 @@
 # Değerlendirme Yönergesi v2
 
-Sürüm 2 · Taslak, 19 Aralık 2026
+Sürüm 2 · Dondurulmuş, 29 Aralık 2026
 
 ## 1. Amaç ve genel kurallar
 
@@ -289,7 +289,7 @@ Not: "transkriptte 'yüz', videoda 'used to'; cevap doğru". İşaretlenen cevap
 
 ## 7. Sürüm, değişiklikler ve iletişim
 
-**Sürüm 2 (taslak, 19 Aralık 2026).** Ana deney puanlaması bu sürümle yapılacak. Sürüm, ana puanlama başlamadan önce dondurulacak ve puanlama başladıktan sonra değiştirilmeyecek.
+**Sürüm 2 (dondurulmuş, 29 Aralık 2026).** Ana deney puanlaması bu sürümle yapılacak. Sürüm, ana deney soruları üretilmeden önce donduruldu ve puanlama başladıktan sonra değiştirilmeyecek. Metin, 19 Aralık 2026 tarihli taslağın 20 Aralık 2026'daki son hâliyle aynıdır.
 
 **Sürüm 1'den değişiklikler.** Değişiklikler, deneme etiketlemesinin (1–2 Aralık 2026) sonuçlarına, proje öğrencisinin yönergeyi okuyup deneme sorularıyla yaptığı puanlama alıştırmasına, yazılı tartışmadaki önerilere ve üçüncü puanlayıcının yönerge okumasına dayanır (notlar: docs/yonerge-v2-notlari.md).
 

@@ -8,11 +8,12 @@ yalnızca değerlendiricilere verilmeyen anahtar dosyasındadır.
 
 Transkriptler yalnızca yerel önbellekten okunur; bu betik YouTube'a gitmez.
 
-Değerlendirme yönergesi (--yonerge, varsayılan docs/degerlendirme-yonergesi-v1.md)
+Değerlendirme yönergesi (--yonerge, varsayılan docs/degerlendirme-yonergesi-v2.md)
 "Yönerge" sayfasına satır satır yazılır; en üstte dosya adı ve SHA-256 değerinin ilk 12
 karakteri durur. Dosya yoksa hiçbir dosya yazılmaz: değerlendiriciye yönergesiz dosya
-gitmez. Yönergenin adı ve SHA-256 değeri anahtara da yazılır. Varsayılan yönerge 2. sürümdür
-(docs/degerlendirme-yonergesi-v2.md, 2026-12-14); deneme dosyaları v1 ile üretilmişti.
+gitmez. Yönergenin adı ve SHA-256 değeri (satır sonları LF) anahtara da yazılır. Varsayılan yönerge
+2. sürümdür; 29 Aralık 2026'da donduruldu. Dondurulmuş hâlinden farklıysa hiçbir dosya yazılmaz
+(guide_freeze.py). Deneme dosyaları v1 ile üretilmişti.
 
 "Yazım maddeleri" sayfası aynı yönergenin Bölüm 4 tablosundan üretilir (2026-12-14): "Hata" sütunu
 Ad, "Ne zaman işaretlenir" sütunu Kısa açıklama olur; tabloda "Haladyna vd. (2002)" sütunu varsa
@@ -140,7 +141,8 @@ def read_guide(path: Path) -> Guide:
     path = Path(path)
     if not path.is_file():
         raise ExportError(f"Yönerge dosyası bulunamadı: {path.name}. Değerlendirici dosyaları yönergesiz üretilmez.")
-    data = path.read_bytes()
+    # Satır sonları LF'ye çevrilir: özet, git'in CRLF ile çıkardığı dosyada da dondurulmuş değerle aynı kalır
+    data = path.read_bytes().replace(b"\r\n", b"\n")
     return Guide(path.name, hashlib.sha256(data).hexdigest(), simplify_markdown(data.decode("utf-8")))
 
 
@@ -479,8 +481,11 @@ def export(paths: list[Path], seed: int, out_dir: Path, key_dir: Path, video_inf
 
     Çıktı klasörleri depo içindeyse hiçbir şey okunmadan ve yazılmadan ExportError verilir.
     """
+    from evaluation.guide_freeze import check_guide  # guide_freeze bu modülü kullanır
+
     check_output_dirs(out_dir, key_dir)
     guide = read_guide(guide_path)  # dosya yoksa hiçbir şey yazılmadan durur
+    check_guide(guide_path)  # dondurulmuş yönerge değişmişse de
     runs = [run for path in paths for run in read_runs(path)]
     produced, unproduced, version = collect(runs, prompt_version)
     questions = assign_ids(produced, seed)

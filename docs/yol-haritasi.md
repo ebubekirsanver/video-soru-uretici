@@ -185,13 +185,14 @@ Danışmanın Hafta-1 geri bildiriminden sonra literatür değerlendirmesi yenid
 - **Hafta-7 geri bildirimi, Aralık sonu işleri:**
   - **Ham veri kuralları:** ana deney protokolüne yazıldı (2026-12-12).
   - **Dosya biçimi denetimi ve teslim kaydı (kod ve testler):** yapıldı (2026-12-12).
-  - **Yönerge 2. sürüm (17–25 Aralık):** taslak yazıldı (2026-12-14); üçüncü puanlayıcıyla okunduktan ve Haladyna numaraları makaleyle karşılaştırıldıktan sonra dondurulacak.
+  - **Yönerge 2. sürüm (17–25 Aralık):** taslak yazıldı (2026-12-14); üçüncü puanlayıcıyla okundu (18–19 Aralık), Haladyna numaraları makaleyle karşılaştırıldı (20 Aralık), 29 Aralık 2026'da donduruldu.
   - **Yönergenin üçüncü puanlayıcıyla okunması:** yönerge 2. sürümden sonra.
 - **Hafta-8 geri bildirimi (2026-12-16):**
   - **AS2 duyarlılık satırları (yapıldı, 2026-12-28; plan: Bahar 5–6, puanlamadan önce):** deneme raporuna eklenen duyarlılık satırları (ayrışan sorularda ortak karar, yalnız değerlendirici A, yalnız değerlendirici B, iki etiketten yüksek olan) ana deneyin AS2 analizinde (`backend/evaluation/analysis.py`) de veriliyor; Hatırlama dışı hedefler ve ortak kararın yönü de eklendi. İki değerlendiricinin dosyaları `--degerlendirici-a` ve `--degerlendirici-b` ile verilir. Gerçek etiketle çalıştırılmadı.
 - **Üretimin öne alınması (2026-12-29):**
   - **Karar:** 144 soru 8–12 Ocak 2027'de, `ana-deney-uretim` git etiketindeki kodla bir kez üretilecek. OpenAI `gpt-4o-mini` modelini 14 Ocak 2027'de kapatıyor; danışman 29 Aralık 2026 tarihli geri bildiriminde onayladı. Kayıt: `docs/ana-deney-protokolu.md`, "Değişiklikler". Puanlama Bahar döneminde kalıyor.
-  - **Yönerge 2. sürüm** en geç 5 Ocak 2027'de dondurulacak.
+  - **Yönerge 2. sürüm** 29 Aralık 2026'da donduruldu (son tarih 5 Ocak 2027 idi); özet değerleri `docs/ana-deney-protokolu.md`'de, git etiketi `yonerge-v2` kullanıcı tarafından atılacak.
+  - **Kitap okuması (20 Ocak 2027'den önce):** proje öğrencisi, olumsuz kök kuralının dayandığı Anderson ve Krathwohl (2001) bölümünü okuyacak; dondurma tarihinde okunmamıştı. Sayfa numarası farklı çıkarsa yönerge değişmez, protokole tarihli not eklenir; kuralla çelişki bulunursa danışmana sorulur.
   - **20 Ocak 2027'ye kadar** yeni özellik eklenmeyecek.
   - **Paylaşım modu** üretim bitene kadar kullanılmayacak; sonra ayrı bir OpenAI projesi, ayrı anahtar ve harcama sınırıyla kullanılacak.
   - **İstem iyileştirme deneyi** ana deneyden sonra başka bir modelle yapılacağı için sonuçları ana deneyle doğrudan karşılaştırılamaz.

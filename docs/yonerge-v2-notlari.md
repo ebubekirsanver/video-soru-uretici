@@ -1,6 +1,6 @@
 # Değerlendirme yönergesi 2. sürüm için notlar
 
-Taslak sürüm 2: docs/degerlendirme-yonergesi-v2.md (2026-12-14; güncelleme: 2026-12-19). Notların hepsi v2'de ele alındı; ayrıntı v2, Bölüm 7.
+Sürüm 2: docs/degerlendirme-yonergesi-v2.md (taslak 2026-12-14; güncelleme: 2026-12-19; donduruldu: 2026-12-29, E bölümü). Notların hepsi v2'de ele alındı; ayrıntı v2, Bölüm 7.
 
 Yazarlık notu (2026-12-20): Bu dosyadaki "Değerlendirme" satırları ile D bölümündeki "Proje öğrencisinin değerlendirmesi" metnini Claude yazdı. Metinler, proje öğrencisinin 12–19 Aralık 2026'da sohbette verdiği kararlara dayanır; kararlar proje öğrencisinindir ve metinleri okuyup onayladı. Olumsuz kök gerekçesindeki Anderson ve Krathwohl (2001) tanımını Claude ikincil kaynaklardan kontrol etti; proje öğrencisi kitabı okumadı. Haladyna vd. (2002) eşleştirmesinin makalenin Tablo 1'i (s. 312) ile karşılaştırmasını Claude yaptı (2026-12-20); tablo, makalenin bir kopyasından bir özetleme aracıyla okundu ve numaralar iki ikincil kaynakla tutarlı. Proje öğrencisinin sayfaya kendisinin de bakması önerildi. Bölüm 7'deki A → 19 ve 7 → 28e gerekçe cümlelerini Claude yazdı (2026-12-20).
 
@@ -93,3 +93,11 @@ Bölüm 4'teki madde tablosu değişmedi; "Yazım maddeleri" sayfası aynı kald
 Üç değişiklikte proje öğrencisi, Claude'un önerdiği seçenekleri seçti. "Değişiklik yapma" seçeneği alınmadı. Nedeni: üç kural yönergede zaten vardı ama uygulanmadı; bu, kuralın metninde değil, okuyucunun kuralı uygulayacağı anı fark etmesinde bir eksik olduğunu düşündürüyor. Bu yüzden kurallar değiştirilmedi, sınama soruları ve örneklerle görünür kılındı.
 
 Üçüncü puanlayıcının ayrışılan dört soruda daha yüksek Bloom düzeyi vermesi, iki değerlendiricinin uzlaşmasının etiketlerin doğru olduğunu tek başına göstermediğini hatırlatıyor. Beş soru rastgele seçilmediği için buradan bir eğilim çıkarılmadı. Aynı soru ana deneyde, üçüncü puanlayıcının alt kümesiyle sınanacak.
+
+## E. Dondurma (2026-12-29)
+
+Yönerge v2, danışmanın 29 Aralık 2026 tarihli görüşü üzerine ana deney soruları üretilmeden önce donduruldu. Kural eklenmedi, kural metni değişmedi. Özet değerleri: docs/ana-deney-protokolu.md, "Değişiklikler".
+
+**Olumsuz kök gerekçesinin kaynağı (Anderson ve Krathwohl, 2001):** "s. 67–68" atfı dondurma tarihinde proje öğrencisi tarafından kitaptan doğrulanmamıştır; Claude ikincil kaynaklardan kontrol etmiştir. Proje öğrencisi ilgili bölümü henüz okumadı; 20 Ocak 2027'den önce okumayı planlıyor. Okuma sonrasında sayfa numarası farklı çıkarsa yönerge metni değiştirilmez, düzeltme tarihli bir not olarak protokole eklenir. Kuralla çelişen bir şey bulunursa danışmana sorulur.
+
+**Raporda yazılacak sınırlılık:** İki düzey arasında kalındığında düşük olanı seçme ve Hatırlama'ya yönlendiren öteki kurallar bilerek tutucudur; hedef düzeye uyumu alt sınıra doğru çeker. Duyarlılık satırları bu etkiyi kısmen gösterir. Üçüncü puanlayıcının okuduğu beş soru rastgele seçilmediği için sonradan yeni kural eklenmedi (danışman görüşü, 29 Aralık 2026).

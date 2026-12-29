@@ -11,7 +11,8 @@ import shutil
 import pytest
 from openpyxl import load_workbook
 
-from evaluation import intake
+from evaluation import export as export_module
+from evaluation import guide_freeze, intake, subset
 from evaluation import trial_report as tr
 from evaluation.common import (
     GUIDE_FILE,
@@ -171,7 +172,7 @@ def test_v2_new_subsections_in_guide_and_export(workspace):
     positions = [text.index(h) for h in headings]
     assert positions == sorted(positions)
     assert "**Kökteki fiil ya da kalıp düzeyi yükseltmez.**" in text
-    assert "Sürüm 2 · Taslak, 19 Aralık 2026" in text and "**Sürüm 2 (taslak, 19 Aralık 2026).**" in text
+    assert "Sürüm 2 · Dondurulmuş, 29 Aralık 2026" in text and "**Sürüm 2 (dondurulmuş, 29 Aralık 2026).**" in text
 
     a, _ = run_export(workspace, GUIDE_FILE, "v2-yeni")
     guide = [r[0] for r in rows(a, SHEET_GUIDE)]
@@ -224,3 +225,61 @@ def test_trial_report_uses_guide_recorded_in_key():
     assert tr.guide_for_key({"guide": {"file": "olmayan.md"}}) == GUIDE_FILE
     assert tr.flaw_names(GUIDE_FILE_V1)[2] == "Akılcı olmayan çeldiriciler"
     assert tr.flaw_names(GUIDE_FILE)[2] == "Akla yatkın olmayan çeldirici"
+
+
+# --- Dondurma (2026-12-29) ------------------------------------------------------------------------
+
+
+def test_guide_v2_is_frozen():
+    message = "Yönerge v2 donduruldu (git etiketi yonerge-v2) ve değiştirilmez."
+    assert guide_freeze.guide_sha256() == guide_freeze.GUIDE_SHA256, message
+    assert guide_freeze.guide_sheets_sha256() == guide_freeze.GUIDE_SHEETS_SHA256, message
+
+
+def test_frozen_sheets_are_the_ones_raters_get(workspace):
+    a, key = run_export(workspace, GUIDE_FILE, "dondurma")
+    assert guide_freeze.cells_sha256(guide_freeze.sheet_cells(a)) == guide_freeze.GUIDE_SHEETS_SHA256
+    assert json.loads(key.read_text(encoding="utf-8"))["guide"]["sha256"] == guide_freeze.GUIDE_SHA256
+
+
+def test_hashes_do_not_depend_on_line_endings(tmp_path):
+    copy = tmp_path / GUIDE_FILE.name
+    copy.write_bytes(GUIDE_FILE.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+    assert guide_freeze.guide_sha256(copy) == guide_freeze.GUIDE_SHA256
+    assert guide_freeze.guide_sheets_sha256(copy) == guide_freeze.GUIDE_SHEETS_SHA256
+
+
+@pytest.fixture
+def changed_default(tmp_path, monkeypatch):
+    """Varsayılan yönergenin Bölüm 4 tablosu değiştirilmiş kopyası varsayılan yerine geçer; asıl dosyaya dokunulmaz."""
+    copy = tmp_path / GUIDE_FILE.name
+    text = GUIDE_FILE.read_text(encoding="utf-8")
+    assert text.count("| 19 | Olumsuz kök |") == 1
+    copy.write_text(text.replace("| 19 | Olumsuz kök |", "| 19 | Olumsuz soru |"), encoding="utf-8")
+    monkeypatch.setattr(guide_freeze, "GUIDE_FILE", copy)
+    return copy
+
+
+def test_changed_default_guide_stops_export_and_teacher_file(workspace, changed_default):
+    assert guide_freeze.guide_sheets_sha256(changed_default) != guide_freeze.GUIDE_SHEETS_SHA256
+    with pytest.raises(ExportError, match="dondurulmuş hâlinden farklı"):
+        run_export(workspace, changed_default, "yok")
+    with pytest.raises(ExportError, match="dondurulmuş hâlinden farklı"):
+        subset.teacher_guide({}, changed_default)
+    assert not (workspace / "yok").exists() and not (workspace / "yok-anahtar").exists()
+
+
+def test_changed_sheet_code_stops_export(workspace, monkeypatch):
+    # Yönerge aynı, sayfayı üreten kod değişmiş
+    monkeypatch.setattr(export_module, "HALADYNA_HEADER", "Başka başlık")
+    with pytest.raises(ExportError, match="sayfası dondurulmuş hâlinden farklı"):
+        run_export(workspace, GUIDE_FILE, "yok")
+    assert not (workspace / "yok").exists()
+
+
+def test_freeze_command(capsys, monkeypatch):
+    assert guide_freeze.main() == 0
+    out = capsys.readouterr().out
+    assert guide_freeze.GUIDE_SHA256 in out and guide_freeze.GUIDE_SHEETS_SHA256 in out and "FARKLI" not in out
+    monkeypatch.setattr(guide_freeze, "GUIDE_SHA256", "0" * 64)
+    assert guide_freeze.main() == 1 and "FARKLI" in capsys.readouterr().out

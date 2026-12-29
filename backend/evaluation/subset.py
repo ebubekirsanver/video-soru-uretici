@@ -49,6 +49,7 @@ from evaluation.export import (
     workbook_strings,
     write_rater_workbook,
 )
+from evaluation.guide_freeze import check_guide
 
 RULE_FILE = "docs/alt-kume-secim-kurali.md"
 RULE_VERSION = "alt-kume-v1 (2026-11-18)"
@@ -217,6 +218,7 @@ def teacher_guide(key: dict, guide_path: Path) -> Guide:
     Kural: uzmana değerlendiricilerle aynı yönerge verilir.
     """
     guide = read_guide(guide_path)
+    check_guide(guide_path)  # dondurulmuş yönerge değişmişse ExportError
     recorded = key.get("guide")
     if recorded and recorded.get("sha256") != guide.sha256:
         raise SubsetError(f"Yönerge ({guide.name}, SHA-256 {guide.sha256[:12]}) değerlendirici dosyalarındakinden farklı "
